@@ -2,6 +2,7 @@ import { sessionErrorKeys, type ContentRegistry } from '../application/ContentRe
 import type { UpgradeRow } from '../application/upgradeView';
 import type { CraftingRow } from '../application/craftingView';
 import { formatWorldText } from '../application/worldFeedback';
+import { dismissOnBackdrop } from './dialogBackdrop';
 
 export function mountCraftingPanel(
   host: HTMLElement, text: ContentRegistry['text'], nameItem: (id: string) => string,
@@ -50,6 +51,7 @@ export function mountCraftingPanel(
     else host.focus();
     restoreFocus = undefined;
   });
+  dismissOnBackdrop(dialog, () => dialog.close());
   close.addEventListener('click', () => dialog.close());
   dialog.addEventListener('keydown', (event) => {
     if (!['Tab', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
