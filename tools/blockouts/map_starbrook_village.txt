@@ -1,5 +1,6 @@
-; Legend: # wall, . open ground, : path, B structure, ~ water, S spawn, E exit.
+; Legend: # wall, . open ground, : path, B structure, ~ water, S spawn, E exit, C crafting station.
 ; Village to farm: walk right on row 8 from default (24,8) to the east boundary exit (39,8), 15 tiles unobstructed.
+; Orin’s forge is at (25,8), one tile east of default.
 ; 1-tile lane: row 16, columns 6–12. 2-tile lane: rows 13–14, columns 25–29.
 ########################################
 #......................................#
@@ -9,7 +10,7 @@
 #...............BBBBBB...BBBBBBBB......#
 #...............BBBBBB...BBBBBBBB......#
 #...............BBBBBB...BBBBBBBB.:::..#
-#..:::::::::::::::::::::S:::::::::::S::E
+#..:::::::::::::::::::::SC::::::::::S::E
 E::S:::::::::::::::::::::::::::::::::..#
 #..::::::::::::::::::::::::::::::::::..#
 #.............:::.................:::..#
@@ -40,3 +41,4 @@ spawn from_farm
 spawn from_whisperwood
 exit to_farm map_farm from_village
 exit to_whisperwood map_whisperwood from_village
+station forge

@@ -1,31 +1,11 @@
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
-import { openMenu } from './openMenu';
+import { startWorld } from './startWorld';
 
 const map = (frame: FrameLocator) => frame.getByTestId('map-name');
 const prompt = (frame: FrameLocator) => frame.getByTestId('interaction-prompt');
 const day = (frame: FrameLocator) => frame.getByTestId('world-day');
 const xp = (frame: FrameLocator) => frame.getByTestId('world-xp');
 const toast = (frame: FrameLocator) => frame.getByTestId('world-toast');
-
-async function start(page: Page, baseURL: string | undefined, touch = false) {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  const { frame, errors } = await openMenu(page, baseURL);
-  const press = async (name: string) => {
-    const button = frame.getByRole('button', { name, exact: true });
-    if (touch) await button.tap();
-    else await button.click();
-  };
-  await press('New Game');
-  await press('Storm Monk');
-  const peaceful = frame.getByRole('radio', { name: 'Peaceful' });
-  if (touch) await peaceful.tap();
-  else await peaceful.check();
-  await press('Confirm');
-  await expect(map(frame)).toHaveText('Starbrook Village');
-  await expect(day(frame)).toHaveText('Day 1');
-  await expect(xp(frame)).toHaveText('Lv 1 · 0/100');
-  return { frame, errors };
-}
 
 async function walk(page: Page, key: string, until: () => Promise<unknown>) {
   await page.keyboard.down(key);
@@ -70,7 +50,7 @@ async function alignWithFarmDoor(page: Page, frame: FrameLocator) {
 
 test('T03/T04 gathers once by E, cancels sleep with Esc, then sleeps and gathers after respawn', async ({ page, baseURL }, info) => {
   test.setTimeout(50_000);
-  const { frame, errors } = await start(page, baseURL);
+  const { frame, errors } = await startWorld(page, baseURL);
   await stepTiles(page, 'ArrowDown', 1);
   await enter(page, frame, 'ArrowLeft', 'Whisperwood');
   await approachOak(page, frame);
@@ -126,7 +106,7 @@ test.describe('touch world interaction', () => {
 
   test('reveals the 56px Interact button only in range and gathers by touch', async ({ page, baseURL, context }, info) => {
     await page.clock.install();
-    const { frame, errors } = await start(page, baseURL, true);
+    const { frame, errors } = await startWorld(page, baseURL, true);
     const action = frame.getByRole('button', { name: 'Interact' });
     await expect(action).toBeHidden();
     const joystick = frame.getByTestId('virtual-joystick');

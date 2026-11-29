@@ -81,6 +81,8 @@ export function mountWorldPanel(host: HTMLElement, text: ContentRegistry['text']
   host.append(layout);
 
   return {
+    toast,
+    resetToast: () => layout.append(toast),
     mapName,
     day,
     xp,

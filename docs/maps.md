@@ -13,3 +13,5 @@ For the scale prototype, run `npm run dev` and open the dev URL with `?proto`. C
 For generated blockouts, edit the ASCII layout and marker table in `tools/blockouts/`, then run `npm run generate:maps`. CI checks the generated output with `npm run check:maps`. To replace a blockout with Tiled-authored JSON, remove that map’s ASCII file in the same change. Keep each spawn at least three tiles from every exit by Chebyshev distance (the larger of the horizontal and vertical tile distances). Place each arrival spawn at least three tiles inward from its matching exit.
 
 Place map-to-map exits in one- or two-tile openings in the outer border wall. A building or shrine entrance may use a door in a structure wall. Mark the exit tile in the opening. This is a layout convention for map authors.
+
+For crafting, add a point with string properties `type: station` and `station: forge` or `station: workbench`. Place each once, with the forge in Starbrook Village and the workbench inside the Farm house within four tiles of the bed. Use a clear, reachable tile away from spawn and exit tiles. [ADR-024](adr/ADR-024-crafting-rules.md)

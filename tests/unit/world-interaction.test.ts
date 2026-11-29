@@ -136,7 +136,7 @@ test('MISSING_PLACEMENT rejects a missing resource and missing Farm bed', () => 
 test('rejects a bed on a solid tile and a resource with an unknown node ID', () => {
   const farm = mapWithMarkers(farmId);
   const bedIndex = farm.layers[3].objects.findIndex(({ name }) => name === 'farmhouse_bed');
-  Object.assign(farm.layers[3].objects[bedIndex]!, { x: 16, y: 16 });
+  farm.layers[2].data[5 * farm.width + 6] = 1;
   const solid = validateMap(farmId, farm, knownMaps, resourceNodes);
   expect(solid).toEqual({ ok: false, error: [
     expect.objectContaining({ code: 'SCHEMA', path: `$.layers[3].objects[${bedIndex}]`, message: 'Marker must be on a non-solid tile.' }),
@@ -149,4 +149,74 @@ test('rejects a bed on a solid tile and a resource with an unknown node ID', () 
   expect(validateMap(woodsId, map, knownMaps, resourceNodes)).toEqual({ ok: false, error: [
     expect.objectContaining({ code: 'MISSING_REF', path: `$.layers[3].objects[${index}].properties[1].value` }),
   ] });
+});
+
+const villageId = 'map_starbrook_village';
+
+test('loads exactly one Forge in Village and one Workbench inside the Farm house near the bed', () => {
+  const loaded = loadWorldMaps(bundledMaps, resourceNodes);
+  if (!loaded.ok) throw new Error(JSON.stringify(loaded.error));
+  for (const [id, map] of loaded.value) {
+    const expected = id === villageId ? ['forge'] : id === farmId ? ['workbench'] : [];
+    const stations = map.interactables.filter((marker) => marker.type === 'station');
+    expect(stations.map(({ station }) => station)).toEqual(expected);
+    expect(map.stations).toEqual(new Set(expected));
+  }
+  const farm = loaded.value.get(farmId)!;
+  const bench = farm.interactables.find((marker) => marker.type === 'station')!;
+  const bed = farm.interactables.find((marker) => marker.type === 'bed')!;
+  expect(bench).toMatchObject({ type: 'station', station: 'workbench', tileX: 5, tileY: 5 });
+  expect(Math.max(Math.abs(bench.tileX - bed.tileX), Math.abs(bench.tileY - bed.tileY))).toBeLessThanOrEqual(4);
+});
+
+test.each([
+  ['wrong map', villageId, 'MARKER_WRONG_MAP'],
+  ['outside house', farmId, 'SCHEMA'],
+  ['out of bed range', farmId, 'SCHEMA'],
+  ['on a checkpoint', villageId, 'MARKER_ON_CHECKPOINT'],
+  ['on a solid tile', villageId, 'SCHEMA'],
+  ['unreachable', villageId, 'UNREACHABLE'],
+  ['invalid kind', villageId, 'SCHEMA'],
+] as const)('station fixture %s reports %s on the offending marker', (scenario, id, code) => {
+  const map = mapWithMarkers(id);
+  const index = map.layers[3].objects.findIndex((marker) => marker.name === (id === farmId ? 'workbench' : 'forge'));
+  const marker = map.layers[3].objects[index]!;
+  const station = marker.properties?.find(({ name }) => name === 'station');
+  if (!station) throw new Error('Expected a station property.');
+  if (scenario === 'wrong map') station.value = 'workbench';
+  if (scenario === 'invalid kind') station.value = 'anvil';
+  if (scenario === 'outside house') Object.assign(marker, { x: 16 + 6 * 32, y: 16 + 7 * 32 });
+  if (scenario === 'out of bed range') {
+    const bed = map.layers[3].objects.find(({ name }) => name === 'farmhouse_bed')!;
+    Object.assign(bed, { x: 16 + 12 * 32, y: 16 + 7 * 32 });
+  }
+  if (scenario === 'on a checkpoint') {
+    const spawn = map.layers[3].objects.find(({ name }) => name === 'default')!;
+    Object.assign(marker, { x: spawn.x, y: spawn.y });
+  }
+  if (scenario === 'on a solid tile') Object.assign(marker, { x: 16, y: 16 });
+  if (scenario === 'unreachable') {
+    Object.assign(marker, { x: 16 + 5 * 32, y: 16 + 2 * 32 });
+    for (const [x, y] of [[4, 2], [6, 2], [5, 1], [5, 3]] as const) map.layers[2].data[y * map.width + x] = 1;
+  }
+  const result = validateMap(id, map, knownMaps, resourceNodes);
+  expect(result).toEqual({ ok: false, error: [expect.objectContaining({
+    code, path: `$.layers[3].objects[${index}]${scenario === 'invalid kind' ? '.properties[1].value' : ''}`,
+  })] });
+});
+
+test.each([[villageId, 'forge'], [farmId, 'workbench']] as const)('requires exactly one %s station marker (%s)', (id, name) => {
+  const map = mapWithMarkers(id);
+  const objects = map.layers[3].objects;
+  const index = objects.findIndex((marker) => marker.name === name);
+  const placements = new Map(bundledMaps).set(id, map);
+  objects.push(objects[index]!);
+  expect(validateInteractionPlacements(placements, resourceNodes)).toEqual([
+    expect.objectContaining({ code: 'DUPLICATE_PLACEMENT', file: `${id}.json`, path: `$.layers[3].objects[${objects.length - 1}]` }),
+  ]);
+  objects.pop();
+  objects.splice(index, 1);
+  expect(validateInteractionPlacements(placements, resourceNodes)).toEqual([
+    expect.objectContaining({ code: 'MISSING_PLACEMENT', file: `${id}.json`, message: `Missing "${name}" station.` }),
+  ]);
 });

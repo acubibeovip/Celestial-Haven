@@ -79,3 +79,44 @@
 .world-sleep button { margin: 12px 8px 0 0; }
 
 #game[data-reduced-motion='true'] .world-panel .button { transition: none; }
+
+.crafting-dialog {
+  width: min(580px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 16px;
+  background: #1d1b2d;
+  color: #f5ebd8;
+  border: 1px solid #c9a96e;
+  border-radius: 8px;
+}
+
+.crafting-dialog::backdrop { background: #111322a0; }
+
+.crafting-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.crafting-dialog ol {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+.crafting-dialog ol > li {
+  border-top: 1px solid #716178;
+  padding: 12px 0;
+}
+
+.crafting-dialog h3 { margin: 0 0 6px; }
+.crafting-dialog ul { padding-inline-start: 24px; margin: 6px 0; }
+.crafting-dialog li .button { margin-top: 6px; }
+.crafting-insufficient { font-weight: 700; color: #ffd6af; }
+.crafting-feedback .world-toast { position: static; transform: none; max-width: unset; margin-top: 8px; }
+.crafting-feedback .world-toast:empty { display: none; }
+.crafting-dialog[data-reduced-motion='true'] .button { transition: none; }

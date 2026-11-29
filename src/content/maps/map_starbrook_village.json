@@ -248,6 +248,27 @@
               "value": "from_village"
             }
           ]
+        },
+        {
+          "id": 6,
+          "name": "forge",
+          "point": true,
+          "x": 816,
+          "y": 272,
+          "width": 0,
+          "height": 0,
+          "properties": [
+            {
+              "name": "type",
+              "type": "string",
+              "value": "station"
+            },
+            {
+              "name": "station",
+              "type": "string",
+              "value": "forge"
+            }
+          ]
         }
       ]
     }

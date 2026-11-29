@@ -40,7 +40,8 @@ function startGame(root: HTMLElement): void {
   if (!gameRoot) throw new Error('Missing game root.');
   const host: HTMLElement = gameRoot;
   const content = registry.value;
-  const session = new LocalSession(createNewGameCatalog(content), maps.value);
+  const catalog = createNewGameCatalog(content);
+  const session = new LocalSession(catalog, maps.value);
   mountMenu(root, {
     registry: content,
     session,
@@ -91,6 +92,7 @@ function startGame(root: HTMLElement): void {
       canCapture: () => root.hidden && host.classList.contains('world-active')
         && !document.activeElement?.closest('#app, dialog, [role="dialog"], [role="menu"]'),
       content,
+      catalog,
       nameMap: (mapId) => content.text(mapNameKey(mapId)),
       onInvalidState: blockWorld,
     }), true);

@@ -1,11 +1,14 @@
 import Phaser from 'phaser';
 import { sessionErrorKeys, type ContentRegistry } from '../../application/ContentRegistry';
+import { craftingRows } from '../../application/craftingView';
+import type { CraftStation } from '../../domain/crafting/craft';
+import { mountCraftingPanel } from '../../ui/craftingPanel';
 import { formatWorldText, resourcePrompt } from '../../application/worldFeedback';
 import { isNodeAvailable } from '../../domain/gathering/harvest';
 import { pickInteraction } from '../../domain/world/pickInteraction';
 import { mountWorldPanel } from '../../ui/worldPanel';
 import type { GameSession, SessionEvent } from '../../application/GameSession';
-import type { PlayerLocation } from '../../domain/player/types';
+import type { NewGameCatalog, PlayerLocation } from '../../domain/player/types';
 import { overlapsTile, stepMovement, type Position } from '../../domain/world/movement';
 import type { WorldMap } from '../../infrastructure/maps/loadWorldMaps';
 import { advanceFixedStep, createFixedStepState, FIXED_STEP_MS } from '../../shared/fixedStep';
@@ -20,6 +23,7 @@ interface WorldOptions {
   reducedMotion: boolean;
   hero: { color: string; initials: string };
   content: ContentRegistry;
+  catalog: NewGameCatalog;
   nameMap: (mapId: string) => string;
   onInvalidState: () => void;
 }
@@ -34,6 +38,9 @@ export class World extends Phaser.Scene {
   private timing = createFixedStepState();
   private activeExits = new Set<string>();
   private bed: Phaser.GameObjects.Container | undefined;
+  private readonly stationShapes: Phaser.GameObjects.Shape[] = [];
+  private craftingPanel?: ReturnType<typeof mountCraftingPanel>;
+  private craftingStation: CraftStation | undefined;
   private panel?: ReturnType<typeof mountWorldPanel>;
   private readonly resources = new Map<string, Phaser.GameObjects.Shape>();
   private transitioning = false;
@@ -63,6 +70,14 @@ export class World extends Phaser.Scene {
 
     const panel = mountWorldPanel(host, this.options.content.text, () => this.interact());
     this.panel = panel;
+    const craftingPanel = mountCraftingPanel(
+      host, this.options.content.text, (id) => this.itemName(id), (id) => this.craftRecipe(id), this.options.reducedMotion,
+    );
+    this.craftingPanel = craftingPanel;
+    craftingPanel.onClose(() => {
+      this.craftingStation = undefined;
+      panel.resetToast();
+    });
     host.dataset.reducedMotion = String(this.options.reducedMotion);
     const controls = new InputAdapter(host, () => this.canInteract());
     this.controls = controls;
@@ -76,6 +91,7 @@ export class World extends Phaser.Scene {
       const current = session.snapshot();
       if (current.phase !== 'playing') return;
       if (event.type === 'MapChanged') this.fade(() => this.place(current.player.location, panel.mapName));
+      else if (event.type === 'ItemCrafted') this.onCrafted(event);
       else if (event.type === 'ResourceGathered' || event.type === 'DayEnded') this.feedback(event);
     });
     const resetTiming = () => { this.timing = { accumulatorMs: 0, hidden: true }; };
@@ -83,7 +99,9 @@ export class World extends Phaser.Scene {
     this.events.once('shutdown', () => {
       unsubscribe();
       controls.destroy();
+      craftingPanel.destroy();
       panel.destroy();
+      this.stationShapes.length = 0;
       this.resources.clear();
       window.removeEventListener('keydown', key);
       delete host.dataset.reducedMotion;
@@ -141,9 +159,15 @@ export class World extends Phaser.Scene {
     this.resources.clear();
     this.bed?.destroy();
     this.bed = undefined;
+    for (const shape of this.stationShapes.splice(0)) shape.destroy();
     for (const marker of map.interactables) {
       const x = (marker.tileX + 0.5) * map.collision.tileSize;
       const y = (marker.tileY + 0.5) * map.collision.tileSize;
+      if (marker.type === 'station') {
+        const color = marker.station === 'forge' ? 0x985948 : 0x9c744f;
+        this.stationShapes.push(this.add.rectangle(x, y, 24, 16, color).setStrokeStyle(2, 0x232332));
+        continue;
+      }
       if (marker.type === 'bed') {
         const frame = this.add.rectangle(0, 0, 18, 24, 0x945e57).setStrokeStyle(2, 0x232332);
         const pillow = this.add.rectangle(0, -7, 12, 6, 0xf5ebd8);
@@ -193,7 +217,7 @@ export class World extends Phaser.Scene {
   }
 
   private canInteract(): boolean {
-    return !this.transitioning && !this.panel?.isDialogOpen() && this.options.canCapture();
+    return !this.transitioning && !this.panel?.isDialogOpen() && !this.craftingPanel?.isOpen() && this.options.canCapture();
   }
 
   private itemName(itemId: string): string {
@@ -208,6 +232,11 @@ export class World extends Phaser.Scene {
     if (marker?.type === 'resource') {
       const result = this.options.session.dispatch({ type: 'Gather', nodeId: marker.nodeId });
       if (!result.ok) this.panel?.announce(this.options.content.text(sessionErrorKeys[result.error]));
+    } else if (marker?.type === 'station') {
+      const { content, session } = this.options;
+      this.craftingStation = marker.station;
+      this.craftingPanel?.open(content.text(`ui.crafting.${marker.station}`), craftingRows(session.snapshot(), this.options.catalog, marker.station));
+      if (this.panel) this.craftingPanel?.feedback.append(this.panel.toast);
     } else if (marker?.type === 'bed') {
       this.panel?.confirmSleep(() => {
         const result = this.options.session.dispatch({ type: 'EndDay' });
@@ -243,7 +272,8 @@ export class World extends Phaser.Scene {
     }
 
     const node = marker.type === 'resource' ? content.resourceNodes.get(marker.nodeId) : undefined;
-    const message = node ? resourcePrompt(state.world, node, this.itemName(node.itemId), content.text) : content.text('ui.world.sleep');
+    const message = marker.type === 'station' ? content.text(`ui.crafting.prompt_${marker.station}`)
+      : node ? resourcePrompt(state.world, node, this.itemName(node.itemId), content.text) : content.text('ui.world.sleep');
     const canvas = this.game.canvas;
     const camera = this.cameras.main;
     this.panel?.showPrompt(
@@ -251,6 +281,24 @@ export class World extends Phaser.Scene {
       canvas.offsetLeft + (this.feet.x - camera.scrollX) * canvas.clientWidth / canvas.width,
       canvas.offsetTop + (this.feet.y - camera.scrollY - 50) * canvas.clientHeight / canvas.height,
     );
+  }
+
+  private craftRecipe(recipeId: string): void {
+    if (!this.craftingPanel?.isOpen() || !this.craftingStation) return;
+    const result = this.options.session.dispatch({ type: 'Craft', recipeId });
+    if (!result.ok) this.panel?.announce(this.options.content.text(sessionErrorKeys[result.error]));
+  }
+
+  private onCrafted(event: Extract<SessionEvent, { type: 'ItemCrafted' }>): void {
+    const { content, session } = this.options;
+    this.refreshWorld();
+    if (this.craftingStation) {
+      this.craftingPanel?.render(craftingRows(session.snapshot(), this.options.catalog, this.craftingStation));
+    }
+    const outputs = event.outputs.map(({ itemId, quantity }) => formatWorldText(
+      content.text, 'ui.crafting.output', { item: this.itemName(itemId), quantity },
+    )).join(', ');
+    this.panel?.announce(formatWorldText(content.text, 'ui.crafting.success', { outputs, xp: event.xp }));
   }
 
   private feedback(event: Extract<SessionEvent, { type: 'ResourceGathered' | 'DayEnded' }>): void {
