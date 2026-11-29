@@ -396,7 +396,7 @@ Không đăng nhập, upload hoặc phát hành thay người dùng trong tài l
 - [x] M2-04: Gathering + mining node lifecycle, interact and respawn.
 - [x] M2-05: Craft station and recipes, full bag rollback.
 - [x] M2-06: Upgrade preview, deterministic +0..+3, no random loss.
-- [ ] M2-07: T03–T08; demonstrate gather → craft → upgrade.
+- [x] M2-07: T03–T08; demonstrate gather → craft → upgrade.
 
 ### M3 — NPC / village / quest
 - [ ] M3-01: Five NPC with portrait and role; basic schedules.

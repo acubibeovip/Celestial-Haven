@@ -1,6 +1,6 @@
 # ADR-026 Bag, equipment and M2 acceptance
 
-Status: Proposed
+Status: Accepted (2026-11-29, reviewed in PR #25)
 
 - D69. The world HUD opens the Bag & Equipment dialog with its Bag button or the I key. The dialog shows 24 bag slots, three equipped slots, four hotbar slots, coins, and projected stats. Gear labels show the upgrade level.
 - D69. Select a slot, then choose Equip, Unequip, Move, Assign to hotbar, or Clear hotbar slot. Moving takes a second slot selection. The application previews each command with the same domain rule the session uses. The dialog shows a reason when a rule blocks an action and renders the committed snapshot after dispatch.
