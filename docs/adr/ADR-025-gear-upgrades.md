@@ -1,6 +1,6 @@
 # ADR-025 Gear upgrades
 
-Status: Proposed
+Status: Accepted (2026-11-29, reviewed in PR #24)
 
 The costs, bonuses, and starter coins remain provisional.
 
