@@ -137,7 +137,6 @@ test('Craft fails closed when not playing, the recipe is unknown, or the map lac
   expect(session.dispatch(craftPlank)).toEqual({ ok: false, error: 'NO_STATION_ON_MAP' });
   expect(session.snapshot()).toBe(before);
   expect(listener).not.toHaveBeenCalled();
-  for (const map of maps.values()) expect(map.stations.size).toBe(0);
 });
 
 test('Craft commits the snapshot before emitting one ItemCrafted event and preserves it on insufficient items', () => {

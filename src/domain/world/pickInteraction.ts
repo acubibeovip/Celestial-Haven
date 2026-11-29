@@ -1,7 +1,8 @@
+import type { CraftStation } from '@domain/crafting/craft';
 import { TILE_SIZE, type Position } from './movement';
 
 export type Interactable = Readonly<{ tileX: number; tileY: number } & (
-  { type: 'resource'; nodeId: string } | { type: 'bed' }
+  { type: 'resource'; nodeId: string } | { type: 'bed' } | { type: 'station'; station: CraftStation }
 )>;
 
 export function pickInteraction(feet: Position, markers: readonly Interactable[]): Interactable | undefined {

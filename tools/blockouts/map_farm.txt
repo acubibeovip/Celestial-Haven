@@ -1,13 +1,14 @@
-; Legend: # wall, . open ground, : path, B structure, ~ water, S spawn, E exit, R resource node, D bed.
+; Legend: # wall, . open ground, : path, B structure, ~ water, S spawn, E exit, R resource node, D bed, C crafting station.
 ; From Village: arrive at (3,8), walk east to (6,8), then north to the door (6,6). The bed is inside at (6,5).
+; Workbench route: from (3,8), east two tiles to (5,8), north three to (5,5), through (5,6).
 ; 1-tile lane: row 16, columns 3–8. 2-tile lane: rows 14–15, columns 22–27.
 ################################
 #..............................#
 #..............................#
 #....BBBB...........~~~~~~~~...#
 #....BBBB...........~~~~~~~~...#
-#....BDBB...........~~~~~~~~...#
-#....B:BB......................#
+#....CDBB...........~~~~~~~~...#
+#....::BB......................#
 #..............................#
 E::S:::::::::S:::::::::::::::..#
 #..::::::::::::::::::::::::::..#
@@ -32,3 +33,4 @@ spawn default
 exit to_village map_starbrook_village from_farm
 ; Bed table (D, row-major).
 bed farmhouse_bed
+station workbench

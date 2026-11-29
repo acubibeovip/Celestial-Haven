@@ -74,7 +74,7 @@ test('T02 walks every spawn-to-exit and spawn-to-interactable BFS route with the
       const targets = [
         ...map.exits.values(),
         ...map.interactables.map((marker) => ({
-          ...marker, name: marker.type === 'resource' ? marker.nodeId : 'bed',
+          ...marker, name: marker.type === 'resource' ? marker.nodeId : marker.type === 'station' ? marker.station : 'bed',
         })),
       ];
       for (const target of targets) {

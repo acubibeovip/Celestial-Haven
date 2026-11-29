@@ -1,3 +1,4 @@
+import type { CraftStation } from '../../domain/crafting/craft';
 import bundledNodes from '../../content/data/resourceNodes.json';
 import { resourceNodeSchema } from '../../content/schema/resourceNode';
 import type { Interactable } from '../../domain/world/pickInteraction';
@@ -48,6 +49,7 @@ export function loadWorldMaps(
     const exits = new Map<string, MapExit>();
     const interactables: Interactable[] = [];
     const resourceNodeIds = new Set<string>();
+    const stations = new Set<CraftStation>();
     let hasBed = false;
     for (const marker of data.layers[3].objects) {
       const props = new Map(marker.properties?.map(({ name, value }) => [name, value]));
@@ -65,12 +67,17 @@ export function loadWorldMaps(
         const nodeId = props.get('node') as string;
         resourceNodeIds.add(nodeId);
         interactables.push({ type: 'resource', tileX, tileY, nodeId });
+      } else if (props.get('type') === 'station') {
+        // validateMap checks the exact station enum and placement.
+        const station = props.get('station') as CraftStation;
+        stations.add(station);
+        interactables.push({ type: 'station', tileX, tileY, station });
       } else {
         hasBed = true;
         interactables.push({ type: 'bed', tileX, tileY });
       }
     }
-    maps.set(mapId, { data, collision: tiledCollisionGrid(data), spawns, exits, interactables, resourceNodeIds, hasBed, stations: new Set() });
+    maps.set(mapId, { data, collision: tiledCollisionGrid(data), spawns, exits, interactables, resourceNodeIds, hasBed, stations });
   }
   return errors.length ? err(errors) : ok(maps);
 }

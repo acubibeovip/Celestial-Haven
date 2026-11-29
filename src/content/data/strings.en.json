@@ -136,5 +136,17 @@
   "item.star_lantern.name": "Star Lantern",
   "ui.session_error.requirement_unsupported": "This recipe has an unsupported requirement.",
   "ui.session_error.unknown_recipe": "That recipe is unavailable.",
-  "ui.session_error.no_station_on_map": "This map does not have the required crafting station."
+  "ui.session_error.no_station_on_map": "This map does not have the required crafting station.",
+  "ui.crafting.forge": "Forge",
+  "ui.crafting.workbench": "Workbench",
+  "ui.crafting.prompt_forge": "E Forge",
+  "ui.crafting.prompt_workbench": "E Workbench",
+  "ui.crafting.output": "{item} ×{quantity}",
+  "ui.crafting.input": "{item} {have}/{need}",
+  "ui.crafting.input_short": "{item} {have}/{need} (short)",
+  "ui.crafting.xp_first": "+{xp} XP first craft",
+  "ui.crafting.xp": "+{xp} XP",
+  "ui.crafting.craft": "Craft",
+  "ui.crafting.missing_items": "Missing items",
+  "ui.crafting.success": "Crafted {outputs} · +{xp} XP"
 }

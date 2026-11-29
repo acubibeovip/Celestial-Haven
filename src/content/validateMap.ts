@@ -15,6 +15,11 @@ const mapSizes = new Map<string, readonly [number, number]>([
   ['map_star_shrine', [20, 16]],
 ]);
 
+const stationMaps = {
+  forge: 'map_starbrook_village',
+  workbench: 'map_farm',
+} as const;
+
 export const requiredMapIds = [...mapSizes.keys()];
 export const mapNameKey = (mapId: string): string => `map.${mapId.slice(4)}.name`;
 
@@ -110,6 +115,7 @@ export function validateMap(mapId: string, json: unknown, knownMaps: KnownMaps, 
     const type = property(marker, 'type', '').value;
     return type === 'spawn' || type === 'exit';
   }).map(({ x, y }) => `${Math.floor(x / TILE_SIZE)},${Math.floor(y / TILE_SIZE)}`));
+  const bed = markers.find((marker) => property(marker, 'type', '').value === 'bed');
   const walkableMarkers: { path: string; tile: number }[] = [];
   const objectsPath = '$.layers[3].objects';
   let defaultTile: number | undefined;
@@ -159,8 +165,25 @@ export function validateMap(mapId: string, json: unknown, knownMaps: KnownMaps, 
     } else if (type.value === 'bed') {
       if (names.size !== 1) issue(`${path}.properties`, 'A bed has no custom properties beyond its type.');
       if (mapId !== 'map_farm') issue(path, 'The bed belongs on map_farm.', 'MARKER_WRONG_MAP');
+    } else if (type.value === 'station') {
+      const station = property(marker, 'station', path);
+      if (station.value !== 'forge' && station.value !== 'workbench') {
+        issue(station.path, 'A station requires forge or workbench.');
+      } else if (mapId !== stationMaps[station.value]) {
+        issue(path, `Station "${station.value}" belongs on "${stationMaps[station.value]}".`, 'MARKER_WRONG_MAP');
+      } else if (station.value === 'workbench') {
+        // The current blockout house spans columns 5–8 and rows 3–5 inside its south doorway.
+        const x = Math.floor(marker.x / TILE_SIZE);
+        const y = Math.floor(marker.y / TILE_SIZE);
+        const bedDistance = bed ? Math.max(
+          Math.abs(x - Math.floor(bed.x / TILE_SIZE)), Math.abs(y - Math.floor(bed.y / TILE_SIZE)),
+        ) : Infinity;
+        if (x < 5 || x > 8 || y < 3 || y > 5 || bedDistance > 4) {
+          issue(path, 'Workbench must be inside the Farm house and within four tiles of the bed.');
+        }
+      }
     } else {
-      issue(type.path, 'Marker type must be spawn, exit, resource, or bed.');
+      issue(type.path, 'Marker type must be spawn, exit, resource, bed, or station.');
       return;
     }
 
@@ -177,7 +200,7 @@ export function validateMap(mapId: string, json: unknown, knownMaps: KnownMaps, 
         issue(path, 'A spawn must be at least three tiles from every exit, including diagonally.', 'SPAWN_NEAR_EXIT');
       }
     }
-    if ((type.value === 'resource' || type.value === 'bed') && reservedTiles.has(`${x},${y}`)) {
+    if ((type.value === 'resource' || type.value === 'bed' || type.value === 'station') && reservedTiles.has(`${x},${y}`)) {
       issue(path, 'An interactable may not share a tile with a spawn or exit.', 'MARKER_ON_CHECKPOINT');
     }
     if (collision.length !== cellCount) return;
@@ -203,6 +226,7 @@ export function validateMap(mapId: string, json: unknown, knownMaps: KnownMaps, 
 export function validateInteractionPlacements(maps: ReadonlyMap<string, unknown>, nodes: KnownNodes): ValidationError[] {
   const errors: ValidationError[] = [];
   const seen = new Set<string>();
+  const stationsPlaced = new Set<string>();
   let hasBed = false;
   for (const [mapId, json] of maps) {
     const parsed = mapSchema.safeParse(json);
@@ -211,7 +235,11 @@ export function validateInteractionPlacements(maps: ReadonlyMap<string, unknown>
       const path = `$.layers[3].objects[${index}]`;
       const type = property(marker, 'type', path).value;
       const node = property(marker, 'node', path).value;
-      const key = type === 'bed' ? 'bed' : type === 'resource' ? node : undefined;
+      const station = type === 'station' ? property(marker, 'station', path).value : undefined;
+      if (station === 'forge' || station === 'workbench') {
+        if (mapId === stationMaps[station]) stationsPlaced.add(station);
+      }
+      const key = type === 'bed' ? 'bed' : type === 'resource' ? node : station;
       if (!key) continue;
       if (seen.has(key)) {
         errors.push({ file: `${mapId}.json`, path, code: 'DUPLICATE_PLACEMENT', message: `Duplicate placement for "${key}".` });
@@ -224,5 +252,10 @@ export function validateInteractionPlacements(maps: ReadonlyMap<string, unknown>
     if (!seen.has(id)) errors.push({ file: 'resourceNodes.json', path: '$', code: 'MISSING_PLACEMENT', message: `No map marker for "${id}".` });
   }
   if (!hasBed) errors.push({ file: 'map_farm.json', path: '$.layers[3].objects', code: 'MISSING_PLACEMENT', message: 'Farm requires one bed marker.' });
+  for (const [station, mapId] of Object.entries(stationMaps)) {
+    if (!stationsPlaced.has(station)) {
+      errors.push({ file: `${mapId}.json`, path: '$.layers[3].objects', code: 'MISSING_PLACEMENT', message: `Missing "${station}" station.` });
+    }
+  }
   return errors;
 }

@@ -51,6 +51,9 @@ const menuKeys = [
   'ui.world.gather', 'ui.world.mine', 'ui.world.sleep', 'ui.world.regrow_one', 'ui.world.regrow_many',
   'ui.world.interact', 'ui.world.sleep_question', 'ui.world.yes', 'ui.world.no', 'ui.world.day',
   'ui.world.xp', 'ui.world.xp_max', 'ui.world.yield', 'ui.world.level_up',
+  'ui.crafting.forge', 'ui.crafting.workbench', 'ui.crafting.prompt_forge', 'ui.crafting.prompt_workbench',
+  'ui.crafting.output', 'ui.crafting.input', 'ui.crafting.input_short', 'ui.crafting.xp_first',
+  'ui.crafting.xp', 'ui.crafting.craft', 'ui.crafting.missing_items', 'ui.crafting.success',
   'ui.content_error', ...requiredMapIds.map(mapNameKey), ...Object.values(sessionErrorKeys),
 ] as const;
 
