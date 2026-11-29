@@ -95,7 +95,9 @@ test('Workbench crafts Plank with first-time XP, refreshes counts, and gives mov
 
 test('Forge lists only its nine recipes, all disabled with a missing-items reason', async ({ page, baseURL }) => {
   const { frame, errors } = await startWorld(page, baseURL);
-  await expect(prompt(frame)).toHaveText('E Forge');
+  await keyboardHold(page)('ArrowRight', async () => {
+    await expect(prompt(frame)).toHaveText('E Forge');
+  });
   await page.keyboard.press('e');
   const dialog = frame.getByRole('dialog', { name: 'Forge' });
   await expect(dialog).toBeVisible();

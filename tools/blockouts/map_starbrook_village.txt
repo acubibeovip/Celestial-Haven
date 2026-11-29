@@ -1,6 +1,6 @@
 ; Legend: # wall, . open ground, : path, B structure, ~ water, S spawn, E exit, C crafting station.
 ; Village to farm: walk right on row 8 from default (24,8) to the east boundary exit (39,8), 15 tiles unobstructed.
-; Orin’s forge is at (25,8), one tile east of default.
+; Orin’s forge is at (26,8), two tiles east of default.
 ; 1-tile lane: row 16, columns 6–12. 2-tile lane: rows 13–14, columns 25–29.
 ########################################
 #......................................#
@@ -10,7 +10,7 @@
 #...............BBBBBB...BBBBBBBB......#
 #...............BBBBBB...BBBBBBBB......#
 #...............BBBBBB...BBBBBBBB.:::..#
-#..:::::::::::::::::::::SC::::::::::S::E
+#..:::::::::::::::::::::S:C:::::::::S::E
 E::S:::::::::::::::::::::::::::::::::..#
 #..::::::::::::::::::::::::::::::::::..#
 #.............:::.................:::..#
