@@ -92,6 +92,7 @@ jobs:
 
   package-itch:
     name: Itch package
+    needs: gates
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
