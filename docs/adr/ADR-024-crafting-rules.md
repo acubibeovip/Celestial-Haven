@@ -1,6 +1,6 @@
 # ADR-024 Crafting rules and recipes
 
-Status: Proposed
+Status: Accepted (2026-11-29, reviewed in PR #22/#23)
 
 ## D58 Recipe content
 
