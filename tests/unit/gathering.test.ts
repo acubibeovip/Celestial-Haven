@@ -20,6 +20,7 @@ const maps = valueOf(loadWorldMaps(readBundledMaps()));
 const oak = catalog.resourceNodes.res_oak_log_01!;
 const moonpetal = catalog.resourceNodes.res_moonpetal_01!;
 const stone = catalog.resourceNodes.res_stone_01!;
+const quartz = catalog.resourceNodes.res_quartz_01!;
 const endDay = { type: 'EndDay' } as const;
 const gather = ({ id }: ResourceNode): SessionCommand => ({ type: 'Gather', nodeId: id });
 
@@ -31,7 +32,7 @@ function mapsWithStartingNodes(nodeIds: readonly string[]) {
   return checkpoints;
 }
 
-function start(content = catalog, checkpoints: MapCatalog = mapsWithStartingNodes([oak.id, moonpetal.id, stone.id])) {
+function start(content = catalog, checkpoints: MapCatalog = mapsWithStartingNodes([oak.id, moonpetal.id, stone.id, quartz.id])) {
   const session = new LocalSession(content, checkpoints);
   valueOf(session.dispatch({ type: 'NewGame', heroId: 'hero_storm_monk', mode: 'peaceful' }));
   return session;
@@ -69,7 +70,7 @@ test('T03 rejects a second harvest on day 1 and 100 spam commands grant yield an
   expect(listener.mock.results[0]?.value).toBe(snapshot);
 });
 
-test.each([oak, moonpetal])('T04 $id respawns exactly after $respawnDays game days', (node) => {
+test.each([oak, moonpetal, stone, quartz])('T04 $id respawns exactly after $respawnDays game days', (node) => {
   const session = start();
   valueOf(session.dispatch(gather(node)));
   expect(isNodeAvailable(playing(session).world, node)).toBe(false);

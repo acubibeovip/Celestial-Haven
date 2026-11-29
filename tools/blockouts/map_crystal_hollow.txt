@@ -1,20 +1,21 @@
 ; Legend: # wall, . open ground, : path, B structure, ~ water, S spawn, E exit, R resource node, D bed.
 ; 1-tile lane: row 6, columns 32–36. 2-tile lane: columns 24–25, rows 18–23.
+; M2 loop: from Whisperwood arrive at (36,12). Walk west along row 12 to copper (33,12), coal (30,12), stone (27,12), then copper (24,12). Return east along row 12.
 ########################################
 #......................................#
 #......................................#
 #......................................#
 #.......#########......................#
 #.......#########.......#####...#####..#
-#.......#########.......#####...R:::R..#
+#.......#########.......#####...:::::..#
 #.......#########.......#####...#####..#
 #.......#########.......#####..........#
 #.......................#####..........#
 #......................................#
 #...:::::::::::::::::::::::::::::::::..#
-E::S::::S::::::::::::::::::::::::R::S::E
+E::S::::S:::::::::::::::R::R::R::R::S::E
 #...:::::::::::::::::::::::::::::::::..#
-#....R.......::R........::...R.........#
+#....R.......::.........::...R.........#
 #........R...:::........::.........R...#
 #............:::........::.............#
 #............:::........::.............#
@@ -40,11 +41,11 @@ spawn from_whisperwood
 exit to_star_shrine map_star_shrine from_crystal_hollow
 exit to_whisperwood map_whisperwood from_crystal_hollow
 ; Resource node table (R, row-major).
-resource res_copper_ore_01
 resource res_copper_ore_02
 resource res_stone_01
-resource res_stone_02
 resource res_coal_01
+resource res_copper_ore_01
+resource res_stone_02
 resource res_coal_02
 resource res_stone_03
 resource res_coal_03

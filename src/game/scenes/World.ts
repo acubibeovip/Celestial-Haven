@@ -7,6 +7,7 @@ import { mountCraftingPanel } from '../../ui/craftingPanel';
 import { formatWorldText, resourcePrompt } from '../../application/worldFeedback';
 import { isNodeAvailable } from '../../domain/gathering/harvest';
 import { pickInteraction } from '../../domain/world/pickInteraction';
+import { mountBagPanel } from '../../ui/bagPanel';
 import { mountWorldPanel } from '../../ui/worldPanel';
 import type { GameSession, SessionEvent } from '../../application/GameSession';
 import type { NewGameCatalog, PlayerLocation } from '../../domain/player/types';
@@ -42,6 +43,7 @@ export class World extends Phaser.Scene {
   private readonly stationShapes: Phaser.GameObjects.Shape[] = [];
   private craftingPanel?: ReturnType<typeof mountCraftingPanel>;
   private craftingStation: CraftStation | undefined;
+  private bagPanel?: ReturnType<typeof mountBagPanel>;
   private panel?: ReturnType<typeof mountWorldPanel>;
   private readonly resources = new Map<string, Phaser.GameObjects.Shape>();
   private transitioning = false;
@@ -71,6 +73,10 @@ export class World extends Phaser.Scene {
 
     const panel = mountWorldPanel(host, this.options.content.text, () => this.interact());
     this.panel = panel;
+    const bag = mountBagPanel(host, session, this.options.catalog, this.options.content.text,
+      (id) => this.itemName(id), this.options.reducedMotion);
+    this.bagPanel = bag;
+    panel.bagButton.addEventListener('click', () => { if (this.canInteract()) bag.open(); });
     const craftingPanel = mountCraftingPanel(
       host, this.options.content.text, (id) => this.itemName(id), (id) => this.craftRecipe(id),
       (id) => this.upgrade(id), this.options.reducedMotion,
@@ -84,9 +90,10 @@ export class World extends Phaser.Scene {
     const controls = new InputAdapter(host, () => this.canInteract());
     this.controls = controls;
     const key = (event: KeyboardEvent) => {
-      if (event.code !== 'KeyE' || event.repeat || !this.canInteract()) return;
+      if ((event.code !== 'KeyE' && event.code !== 'KeyI') || event.repeat || !this.canInteract()) return;
       event.preventDefault();
-      this.interact();
+      if (event.code === 'KeyI') bag.open();
+      else this.interact();
     };
     window.addEventListener('keydown', key);
     const unsubscribe = session.subscribe((event) => {
@@ -103,6 +110,7 @@ export class World extends Phaser.Scene {
       unsubscribe();
       controls.destroy();
       craftingPanel.destroy();
+      bag.destroy();
       panel.destroy();
       this.stationShapes.length = 0;
       this.resources.clear();
@@ -220,7 +228,7 @@ export class World extends Phaser.Scene {
   }
 
   private canInteract(): boolean {
-    return !this.transitioning && !this.panel?.isDialogOpen() && !this.craftingPanel?.isOpen() && this.options.canCapture();
+    return !this.transitioning && !this.bagPanel?.isOpen() && !this.panel?.isDialogOpen() && !this.craftingPanel?.isOpen() && this.options.canCapture();
   }
 
   private itemName(itemId: string): string {
