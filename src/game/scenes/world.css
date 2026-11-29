@@ -123,3 +123,18 @@
 
 .forge-tabs:not([hidden]) { display: flex; gap: 8px; margin-top: 12px; }
 .forge-tabs [aria-selected='true'] { border-color: var(--gold); background: #47334e; }
+
+.world-bag { pointer-events: auto; padding: 6px 12px; }
+.bag-dialog { width: min(780px, calc(100% - 24px)); }
+.bag-dialog h3 { margin-top: 12px; }
+.bag-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.bag-dialog .button { padding: 6px 8px; overflow-wrap: anywhere; }
+.bag-dialog [aria-pressed='true'] { background: #47334e; border-color: var(--gold); }
+.bag-controls, .bag-stats { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.bag-actions { margin-top: 12px; }
+.bag-actions p { margin-top: 4px; }
+@media (max-width: 480px) { .bag-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

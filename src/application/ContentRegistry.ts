@@ -60,6 +60,10 @@ const menuKeys = [
   'ui.crafting.xp', 'ui.crafting.craft', 'ui.crafting.missing_items', 'ui.crafting.success',
   'ui.upgrade.tab', 'ui.upgrade.gear_level', 'ui.upgrade.coins', 'ui.upgrade.stat_preview',
   'ui.upgrade.stat_maxhp', 'ui.upgrade.stat_maxmana', 'ui.upgrade.stat_power', 'ui.upgrade.stat_guard', 'ui.upgrade.success',
+  'ui.bag.open', 'ui.bag.title', 'ui.bag.empty', 'ui.bag.coins', 'ui.bag.stat', 'ui.bag.slot', 'ui.bag.equipped',
+  'ui.bag.mainhand', 'ui.bag.body', 'ui.bag.accessory', 'ui.bag.equipment', 'ui.bag.hotbar', 'ui.bag.grid', 'ui.bag.move',
+  'ui.bag.equip', 'ui.bag.unequip', 'ui.bag.assign', 'ui.bag.clear', 'ui.bag.choose_destination',
+  'ui.bag.hotbar_kind', 'ui.bag.hotbar_slot', 'ui.bag.cancel_move',
   'ui.content_error', ...requiredMapIds.map(mapNameKey), ...Object.values(sessionErrorKeys),
 ] as const;
 

@@ -30,6 +30,9 @@ export function mountWorldPanel(host: HTMLElement, text: ContentRegistry['text']
     return control;
   }
 
+  const bagButton = button('ui.bag.open');
+  bagButton.classList.add('world-bag');
+  hud.append(bagButton);
   const action = button('ui.world.interact');
   action.classList.add('world-interact');
   action.hidden = true;
@@ -83,6 +86,7 @@ export function mountWorldPanel(host: HTMLElement, text: ContentRegistry['text']
   return {
     toast,
     resetToast: () => layout.append(toast),
+    bagButton,
     mapName,
     day,
     xp,
