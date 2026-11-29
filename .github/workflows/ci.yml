@@ -68,6 +68,13 @@ jobs:
           name: crafting-panel-screenshots
           path: test-results/**/crafting-panel-*.png
           if-no-files-found: error
+      - name: Upload gear upgrade screenshots
+        if: ${{ github.event_name == 'pull_request' && steps.e2e.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gear-upgrade-screenshots
+          path: test-results/**/upgrade-*.png
+          if-no-files-found: error
       - name: Upload Playwright report
         if: ${{ failure() && steps.e2e.outcome == 'failure' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

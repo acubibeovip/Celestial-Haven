@@ -2,6 +2,8 @@ import { err, ok, type Result } from '@shared/result';
 import { gearForSlot, getEntry } from '@domain/player/catalog';
 import type { NewGameCatalog, PlayerState, Stats } from '@domain/player/types';
 
+import { gearStat } from '@domain/upgrade/upgradeGear';
+
 export type ProjectStatsError = 'UNKNOWN_HERO' | 'UNKNOWN_TEMPLATE' |
   'EQUIPPED_INSTANCE_MISSING' | 'EQUIPPED_ITEM_MISSING' | 'EQUIPPED_ITEM_INVALID';
 
@@ -25,7 +27,10 @@ export function projectStats(state: PlayerState, catalog: NewGameCatalog): Resul
     if (!item) return err('EQUIPPED_ITEM_MISSING');
     const gear = gearForSlot(item, slot, hero.template);
     if (!gear) return err('EQUIPPED_ITEM_INVALID');
-    for (const key of statKeys) stats[key] += gear.stats[key] ?? 0;
+    for (const key of statKeys) {
+      const base = gear.stats[key];
+      if (base !== undefined) stats[key] += gearStat(base, instance.upgrade, catalog.upgrades.bonusPercent);
+    }
   }
 
   return ok(stats);

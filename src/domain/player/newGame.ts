@@ -36,7 +36,7 @@ export function createNewGame(
     mode: request.mode,
     level: 1,
     xp: 0,
-    coins: 0,
+    coins: 100,
     bag: Array<null>(BAG_CAPACITY).fill(null),
     hotbar: Array<null>(HOTBAR_CAPACITY).fill(null),
     gear,

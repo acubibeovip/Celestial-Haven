@@ -19,4 +19,4 @@ The three v0.1 gameplay templates share a starter body item and have distinct st
 
 All four items have price 0 and stackMax 1. Template labels share the existing `ui.template.*` strings. Item names use D9 keys.
 
-New Game creates an empty bag with a capacity of 24 and equips the main hand and body as `g1` and `g2` at upgrade 0. The next gear sequence is 3. The ledger starts with `starter_kit` for the future quest hook. Projected stats add equipped bonuses to the template base. Upgrade bonuses are deferred to M2-06. A bad catalog or broken equipped reference returns a typed error.
+New Game grants 100 provisional starter coins under D67 and creates an empty bag with a capacity of 24 and equips the main hand and body as `g1` and `g2` at upgrade 0. The next gear sequence is 3. The ledger starts with `starter_kit` for the future quest hook. Projected stats add equipped bonuses to the template base. Upgrades follow ADR-025. A bad catalog or broken equipped reference returns a typed error.

@@ -9,6 +9,7 @@ import { questSchema, type QuestDef } from './schema/quest.ts';
 import { rawMaterialSources } from './rawMaterialSources.ts';
 import { resourceNodeSchema } from './schema/resourceNode.ts';
 import { stringsSchema } from './schema/strings.ts';
+import { upgradesSchema } from './schema/upgrades.ts';
 import { templatesSchema } from './schema/template.ts';
 
 const definitions = {
@@ -31,6 +32,7 @@ export const contentFiles = {
   templates: 'templates.json',
   progression: 'progression.json',
   resourceNodes: 'resourceNodes.json',
+  upgrades: 'upgrades.json',
 } as const;
 
 type Kind = keyof typeof contentFiles;
@@ -100,7 +102,7 @@ function checkQuestCycles(quests: Map<string, Located<QuestDef>>, errors: Valida
 
 export function validateContent(files: Readonly<Record<string, unknown>>): Result<Summary, ValidationError[]> {
   const errors: ValidationError[] = [];
-  const counts: Summary['counts'] = { elements: 0, heroes: 0, items: 0, recipes: 0, quests: 0, strings: 0, templates: 0, progression: 0, resourceNodes: 0 };
+  const counts: Summary['counts'] = { elements: 0, heroes: 0, items: 0, recipes: 0, quests: 0, strings: 0, templates: 0, progression: 0, resourceNodes: 0, upgrades: 0 };
   const absent: Kind[] = [];
   const allIds = new Map<string, { file: string; path: string }>();
   const idsByKind: Record<DefinitionKind, Set<string>> = {
@@ -257,6 +259,27 @@ export function validateContent(files: Readonly<Record<string, unknown>>): Resul
     else reportSchemaErrors(progressionFile, '$', parsed.error);
   } else {
     absent.push('progression');
+  }
+
+  const upgradesFile = contentFiles.upgrades;
+  if (Object.hasOwn(files, upgradesFile)) {
+    const parsed = upgradesSchema.safeParse(files[upgradesFile]);
+    if (!parsed.success) reportSchemaErrors(upgradesFile, '$', parsed.error);
+    else {
+      counts.upgrades = 1;
+      for (const [tier, levels] of Object.entries(parsed.data.costs)) {
+        levels.forEach(({ inputs }, level) => inputs.forEach(({ itemId }, index) => {
+          const path = `$.costs.${tier}[${level}].inputs[${index}].itemId`;
+          checkRef(upgradesFile, path, 'items', itemId);
+          const item = itemsById.get(itemId);
+          if (item && item.kind !== 'material') {
+            errors.push({ file: upgradesFile, path, code: 'SCHEMA', message: 'Upgrade inputs must be materials.' });
+          }
+        }));
+      }
+    }
+  } else {
+    absent.push('upgrades');
   }
 
   // Check references independently so an invalid multiplier cannot hide an unknown ID.

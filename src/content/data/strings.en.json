@@ -148,5 +148,17 @@
   "ui.crafting.xp": "+{xp} XP",
   "ui.crafting.craft": "Craft",
   "ui.crafting.missing_items": "Missing items",
-  "ui.crafting.success": "Crafted {outputs} · +{xp} XP"
+  "ui.crafting.success": "Crafted {outputs} · +{xp} XP",
+  "ui.upgrade.tab": "Upgrade",
+  "ui.upgrade.not_owned": "Gear is not owned",
+  "ui.upgrade.max": "MAX",
+  "ui.upgrade.insufficient_coins": "Not enough coins",
+  "ui.upgrade.gear_level": "{item} +{level}",
+  "ui.upgrade.coins": "Coins",
+  "ui.upgrade.stat_preview": "{stat} {before} → {after}",
+  "ui.upgrade.stat_maxhp": "Max HP",
+  "ui.upgrade.stat_maxmana": "Max Mana",
+  "ui.upgrade.stat_power": "Power",
+  "ui.upgrade.stat_guard": "Guard",
+  "ui.upgrade.success": "{item} +{level} · +{xp} XP"
 }

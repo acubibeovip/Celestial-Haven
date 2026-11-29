@@ -1,3 +1,4 @@
+import { upgradeGear } from '@domain/upgrade/upgradeGear';
 import { craft } from '@domain/crafting/craft';
 import { equip, unequip } from '@domain/equipment/equipment';
 import { harvest } from '@domain/gathering/harvest';
@@ -111,6 +112,17 @@ export class LocalSession implements GameSession {
           type: 'ItemCrafted', recipeId: recipe.id, outputs: recipe.outputs.map((output) => ({ ...output })),
           createdGearIds, xp, levelsGained, firstTime,
         }));
+        return ok(undefined);
+      }
+      case 'UpgradeGear': {
+        if (this.state.phase !== 'playing') return err('NOT_PLAYING');
+        const { player } = this.state;
+        if (!this.maps.get(player.location.mapId)?.stations.has('forge')) return err('NO_STATION_ON_MAP');
+        const result = upgradeGear(player, command.gearId, this.catalog);
+        if (!result.ok) return result;
+        const { state, level, xp, levelsGained } = result.value;
+        this.state = freezeTree({ ...this.state, player: state });
+        this.emit(Object.freeze({ type: 'GearUpgraded', gearId: command.gearId, level, xp, levelsGained }));
         return ok(undefined);
       }
       default: {

@@ -24,6 +24,7 @@ test('blocks an absent roster or a missing UI translation', () => {
     expect.objectContaining({ file: 'templates.json', code: 'SCHEMA' }),
     expect.objectContaining({ file: 'progression.json', code: 'SCHEMA' }),
     expect.objectContaining({ file: 'resourceNodes.json', code: 'SCHEMA' }),
+    expect.objectContaining({ file: 'upgrades.json', code: 'SCHEMA' }),
   ] });
 
   const files = readBundledContent();

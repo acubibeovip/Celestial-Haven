@@ -5,6 +5,7 @@ import type { ItemDef } from '../content/schema/item';
 import type { RecipeDef } from '../content/schema/recipe';
 import type { ResourceNodeDef } from '../content/schema/resourceNode';
 import type { ProgressionDef } from '../content/schema/progression';
+import type { UpgradesDef } from '../content/schema/upgrades';
 import type { Templates } from '../content/schema/template';
 import type { SessionError } from './GameSession';
 import type { Strings } from '../content/schema/strings';
@@ -30,6 +31,9 @@ export const sessionErrorKeys = {
   SLOT_EMPTY: 'ui.session_error.slot_empty',
   BAG_FULL: 'ui.session_error.bag_full',
   REQUIREMENT_UNSUPPORTED: 'ui.session_error.requirement_unsupported',
+  GEAR_NOT_OWNED: 'ui.upgrade.not_owned',
+  MAX_UPGRADE: 'ui.upgrade.max',
+  INSUFFICIENT_COINS: 'ui.upgrade.insufficient_coins',
   UNKNOWN_RECIPE: 'ui.session_error.unknown_recipe',
   NO_STATION_ON_MAP: 'ui.session_error.no_station_on_map',
   UNKNOWN_NODE: 'ui.session_error.unknown_node',
@@ -54,6 +58,8 @@ const menuKeys = [
   'ui.crafting.forge', 'ui.crafting.workbench', 'ui.crafting.prompt_forge', 'ui.crafting.prompt_workbench',
   'ui.crafting.output', 'ui.crafting.input', 'ui.crafting.input_short', 'ui.crafting.xp_first',
   'ui.crafting.xp', 'ui.crafting.craft', 'ui.crafting.missing_items', 'ui.crafting.success',
+  'ui.upgrade.tab', 'ui.upgrade.gear_level', 'ui.upgrade.coins', 'ui.upgrade.stat_preview',
+  'ui.upgrade.stat_maxhp', 'ui.upgrade.stat_maxmana', 'ui.upgrade.stat_power', 'ui.upgrade.stat_guard', 'ui.upgrade.success',
   'ui.content_error', ...requiredMapIds.map(mapNameKey), ...Object.values(sessionErrorKeys),
 ] as const;
 
@@ -64,6 +70,7 @@ export type ContentRegistry = {
   recipes: ReadonlyMap<string, RecipeDef>;
   templates: Readonly<Templates>;
   progression: ProgressionDef;
+  upgrades: UpgradesDef;
   resourceNodes: ReadonlyMap<string, ResourceNodeDef>;
   text: (key: string) => string;
 };
@@ -73,7 +80,7 @@ export function createContentRegistry(files: Readonly<Record<string, unknown>>):
   if (!result.ok) return result;
 
   const errors: ValidationError[] = [];
-  for (const kind of ['heroes', 'elements', 'strings', 'items', 'recipes', 'templates', 'progression', 'resourceNodes'] as const) {
+  for (const kind of ['heroes', 'elements', 'strings', 'items', 'recipes', 'templates', 'progression', 'resourceNodes', 'upgrades'] as const) {
     if (result.value.counts[kind] === 0) {
       errors.push({ file: contentFiles[kind], path: '$', code: 'SCHEMA', message: 'Required game content is empty or missing.' });
     }
@@ -106,6 +113,7 @@ export function createContentRegistry(files: Readonly<Record<string, unknown>>):
     recipes: new Map(recipes.map((recipe) => [recipe.id, recipe])),
     templates,
     progression,
+    upgrades: files[contentFiles.upgrades] as UpgradesDef,
     resourceNodes: new Map(nodes.map((node) => [node.id, node])),
     text: (key) => strings[key] ?? key,
   });
