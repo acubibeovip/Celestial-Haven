@@ -2,6 +2,7 @@ import { bagActionError, bagSnapshot, type BagCommand, type BagSelection } from 
 import { sessionErrorKeys, type ContentRegistry } from '../application/ContentRegistry';
 import type { GameSession } from '../application/GameSession';
 import { formatWorldText } from '../application/worldFeedback';
+import { dismissOnBackdrop } from './dialogBackdrop';
 
 export function mountBagPanel(
   host: HTMLElement, session: GameSession, catalog: Parameters<typeof bagSnapshot>[1],
@@ -192,6 +193,7 @@ export function mountBagPanel(
       : (index + buttons.length + (previous ? -1 : 1)) % buttons.length;
     buttons[next]?.focus();
   });
+  dismissOnBackdrop(dialog, () => dialog.close());
   dialog.addEventListener('close', () => {
     if (restoreFocus?.isConnected) restoreFocus.focus();
     else host.focus();

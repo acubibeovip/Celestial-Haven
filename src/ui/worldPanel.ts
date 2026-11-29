@@ -1,4 +1,5 @@
 import type { ContentRegistry } from '../application/ContentRegistry';
+import { dismissOnBackdrop } from './dialogBackdrop';
 
 export function mountWorldPanel(host: HTMLElement, text: ContentRegistry['text'], interact: () => void) {
   const layout = document.createElement('div');
@@ -65,6 +66,7 @@ export function mountWorldPanel(host: HTMLElement, text: ContentRegistry['text']
     sleep = undefined;
   }
 
+  dismissOnBackdrop(dialog, closeDialog);
   dialog.addEventListener('cancel', (event) => {
     event.preventDefault();
     closeDialog();
