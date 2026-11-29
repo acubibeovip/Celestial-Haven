@@ -1,3 +1,4 @@
+import { clearFeet, publishFeet } from './feetMetadata';
 import Phaser from 'phaser';
 import { sessionErrorKeys, type ContentRegistry } from '../../application/ContentRegistry';
 import { upgradeRows } from '../../application/upgradeView';
@@ -116,6 +117,7 @@ export class World extends Phaser.Scene {
       this.resources.clear();
       window.removeEventListener('keydown', key);
       delete host.dataset.reducedMotion;
+      clearFeet(canvas);
       delete canvas.dataset.heroInitials;
       delete canvas.dataset.heroElementColor;
       host.removeAttribute('aria-busy');
@@ -135,6 +137,7 @@ export class World extends Phaser.Scene {
     const intent = controls.getIntent();
     for (let step = 0; step < tick.steps; step++) {
       this.feet = stepMovement(this.feet, intent, map.collision, FIXED_STEP_MS);
+      publishFeet(this.game.canvas, this.feet);
       this.marker?.setPosition(this.feet.x, this.feet.y);
       const touching = this.exitsAtFeet();
       const entered = [...touching].find((name) => !this.activeExits.has(name));
@@ -195,6 +198,8 @@ export class World extends Phaser.Scene {
       this.resources.set(marker.nodeId, shape);
     }
     this.feet = { x: location.x, y: location.y };
+    this.game.canvas.dataset.mapId = location.mapId;
+    publishFeet(this.game.canvas, this.feet);
     this.marker?.setPosition(this.feet.x, this.feet.y);
     this.activeExits = this.exitsAtFeet();
     this.timing = createFixedStepState();

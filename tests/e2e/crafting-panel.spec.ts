@@ -1,10 +1,10 @@
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
+import { pauseMovementClock, walkThroughExit, walkToTile } from '../support/walkToTile';
 import { startWorld } from './startWorld';
 
 type Direction = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight';
 type Hold = (direction: Direction, action: () => Promise<void>) => Promise<void>;
 
-const mapLabel = (frame: FrameLocator) => frame.getByTestId('map-name');
 const prompt = (frame: FrameLocator) => frame.getByTestId('interaction-prompt');
 const xp = (frame: FrameLocator) => frame.getByTestId('world-xp');
 const toast = (frame: FrameLocator) => frame.getByTestId('world-toast');
@@ -17,36 +17,24 @@ function keyboardHold(page: Page): Hold {
 }
 
 async function followWorkbenchRoute(page: Page, frame: FrameLocator): Promise<void> {
-  const hold = keyboardHold(page);
-  const step = (direction: Direction, ms: number) => hold(direction, () => page.clock.runFor(ms));
-  const enter = async (direction: Direction, destination: string) => {
-    await hold(direction, async () => {
-      for (let i = 0; i < 110 && (await mapLabel(frame).textContent()) !== destination; i++) {
-        await page.clock.runFor(100);
-      }
-    });
-    await expect(mapLabel(frame)).toHaveText(destination);
-  };
   const gather = async (amount: number) => {
     await expect(prompt(frame)).toHaveText('E Gather Oak Log');
     await page.keyboard.press('e');
     await expect(xp(frame)).toHaveText(`Lv 1 · ${amount}/100`);
   };
 
-  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 100));
-  await step('ArrowDown', 250);
-  await enter('ArrowLeft', 'Whisperwood');
-  await step('ArrowLeft', 450);
+  await pauseMovementClock(page);
+  await walkToTile(frame, 'map_starbrook_village', 24, 9, 30);
+  await walkThroughExit(frame, 'ArrowLeft', 'map_whisperwood');
+  await walkToTile(frame, 'map_whisperwood', 33, 12, 50);
   await gather(4);
-  await step('ArrowLeft', 750);
+  await walkToTile(frame, 'map_whisperwood', 31, 12, 50);
   await gather(8);
-
-  await enter('ArrowRight', 'Starbrook Village');
-  await step('ArrowRight', 300);
-  await step('ArrowUp', 250);
-  await enter('ArrowRight', 'Farm');
-  await step('ArrowRight', 450);
-  await step('ArrowUp', 500);
+  await walkThroughExit(frame, 'ArrowRight', 'map_starbrook_village');
+  await walkToTile(frame, 'map_starbrook_village', 5, 8, 70);
+  await walkThroughExit(frame, 'ArrowRight', 'map_farm');
+  await walkToTile(frame, 'map_farm', 5, 8, 40);
+  await walkToTile(frame, 'map_farm', 5, 5, 50);
   await expect(prompt(frame)).toHaveText('E Workbench');
   await page.clock.resume();
 }
@@ -132,12 +120,18 @@ test.describe('portrait touch crafting', () => {
       if (!bounds) throw new Error('Dialog bounds are missing.');
       const sx = bounds.x + bounds.width - 24;
       const sy = bounds.y + bounds.height * 0.7;
+      await dialog.evaluate((element) => {
+        element.addEventListener('scrollend', () => {
+          element.dataset.scrollEnded = 'true';
+        }, { once: true });
+      });
       await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: sx, y: sy }] });
       for (let step = 1; step <= 6; step++) {
         await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: sx, y: sy - step * 40 }] });
       }
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-      await expect.poll(() => dialog.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+      await expect(dialog).toHaveAttribute('data-scroll-ended', 'true');
+      expect(await dialog.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
       await dialog.evaluate((element) => { element.scrollTop = 0; });
       await (await assertWorkbenchRow(dialog, 4, '+30 XP first craft')).tap();
       await expect(toast(frame)).toHaveText('Crafted Plank ×1 · +30 XP');

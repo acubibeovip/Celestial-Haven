@@ -9,6 +9,7 @@ import {
 } from '../../domain/world/movement';
 import { tiledCollisionGrid } from '../../infrastructure/maps/tiledCollisionGrid';
 import { advanceFixedStep, createFixedStepState, FIXED_STEP_MS } from '../../shared/fixedStep';
+import { clearFeet, publishFeet } from '../scenes/feetMetadata';
 import { InputAdapter } from '../input/InputAdapter';
 import source from './prototype-map.json';
 import './mapPrototype.css';
@@ -57,7 +58,7 @@ export function startMapPrototype(root: HTMLElement): void {
   screen.className = 'map-prototype';
   const controls = document.createElement('p');
   controls.className = 'prototype-controls';
-  controls.textContent = 'WASD / arrows / joystick move · G grid · C collision · S cell 48 / 64 · B feet box · Click or tap to teleport';
+  controls.textContent = 'WAD / arrows / joystick move · G grid · C collision · S cell 48 / 64 · B feet box · Click or tap to teleport';
   const status = document.createElement('output');
   status.className = 'prototype-status';
   const stage = document.createElement('div');
@@ -97,7 +98,8 @@ export function startMapPrototype(root: HTMLElement): void {
     let previousFeet: Position = feet;
     let cellSize = 48;
     let fixedStep = createFixedStepState();
-    const input = new InputAdapter(stage);
+    const canvas = this.game.canvas;
+    canvas.dataset.mapId = 'prototype';
 
     function drawHero(renderPosition: Position = feet): void {
       const { x, y } = renderPosition;
@@ -111,12 +113,15 @@ export function startMapPrototype(root: HTMLElement): void {
         .fillStyle(0x65ffcb, 0.28).fillRect(-PLAYER_WIDTH / 2, -PLAYER_HEIGHT, PLAYER_WIDTH, PLAYER_HEIGHT)
         .lineStyle(2, 0x65ffcb).strokeRect(-PLAYER_WIDTH / 2, -PLAYER_HEIGHT, PLAYER_WIDTH, PLAYER_HEIGHT)
         .setPosition(x, y);
-      status.dataset.feetX = String(feet.x);
-      status.dataset.feetY = String(feet.y);
+      publishFeet(canvas, feet);
       status.textContent = `Cell ${cellSize} px · Feet ${Math.round(feet.x)}, ${Math.round(feet.y)} · Grid ${grid.visible ? 'on' : 'off'} · Collision ${solids.visible ? 'on' : 'off'} · Box ${feetBox.visible ? 'on' : 'off'}`;
     }
 
     function toggle(event: KeyboardEvent): void {
+      if (event.code === 'KeyS') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
       if (event.repeat) return;
       switch (event.code) {
         case 'KeyG': grid.setVisible(!grid.visible); break;
@@ -141,11 +146,14 @@ export function startMapPrototype(root: HTMLElement): void {
       if (document.hidden) fixedStep = advanceFixedStep(fixedStep, 0, true).state;
     };
 
-    window.addEventListener('keydown', toggle);
+    // The prototype reserves S for the cell overlay before the movement adapter sees it.
+    window.addEventListener('keydown', toggle, { capture: true });
+    const input = new InputAdapter(stage);
     document.addEventListener('visibilitychange', onVisibilityChange);
     this.input.on('pointerdown', place);
     this.events.once('shutdown', () => {
-      window.removeEventListener('keydown', toggle);
+      window.removeEventListener('keydown', toggle, { capture: true });
+      clearFeet(canvas);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       this.input.off('pointerdown', place);
       input.destroy();

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { pauseMovementClock, positionCanvas, readFeet, walkToTile } from '../support/walkToTile';
 
 test.use({ hasTouch: true });
 
@@ -8,6 +9,7 @@ test('captures both sprite cells with collision and feet overlays', async ({ pag
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
+  await page.clock.install();
   await page.goto('/?proto');
   const status = page.locator('.prototype-status');
   await expect(status).toHaveText('Cell 48 px · Feet 208, 216 · Grid on · Collision off · Box off');
@@ -22,7 +24,17 @@ test('captures both sprite cells with collision and feet overlays', async ({ pag
   const overlays = 'Grid on · Collision on · Box on';
   await expect(status).toContainText(overlays);
   await page.screenshot({ path: testInfo.outputPath('map-prototype-cell-48.png') });
-  await page.keyboard.press('KeyS');
+  await pauseMovementClock(page);
+  const feetBeforeToggle = await readFeet(page);
+  await page.keyboard.down('KeyS');
+  try {
+    // A movement step while S is held used to apply the WASD alias.
+    await page.clock.runFor(64);
+    expect(await readFeet(page)).toEqual(feetBeforeToggle);
+  } finally {
+    await page.keyboard.up('KeyS');
+  }
+  await page.clock.resume();
   await expect(status).toHaveText(`Cell 64 px · Feet 208, 216 · ${overlays}`);
   await page.screenshot({ path: testInfo.outputPath('map-prototype-cell-64.png') });
 
@@ -37,21 +49,23 @@ test('captures both sprite cells with collision and feet overlays', async ({ pag
   expect(errors).toEqual([]);
 });
 
-test('keyboard movement advances about four tiles and stops at a wall', async ({ page }) => {
+test('keyboard movement walks four tiles and stops at a wall', async ({ page }) => {
+  await page.clock.install();
   await page.goto('/?proto');
-  const status = page.locator('.prototype-status');
-  await expect(status).toHaveAttribute('data-feet-x', '208');
+  const canvas = positionCanvas(page);
+  await expect(canvas).toHaveAttribute('data-feet-tile', '6,6');
+  await pauseMovementClock(page);
+  await walkToTile(page, 'prototype', 10, 6, 60);
+  await walkToTile(page, 'prototype', 13, 6, 40);
   await page.keyboard.down('ArrowRight');
-  await page.waitForTimeout(1000);
-  await page.keyboard.up('ArrowRight');
-  const movedX = Number(await status.getAttribute('data-feet-x'));
-  expect((movedX - 208) / 32).toBeGreaterThanOrEqual(3.5);
-  expect((movedX - 208) / 32).toBeLessThanOrEqual(4.5);
-
-  await page.keyboard.down('ArrowRight');
-  await page.waitForTimeout(1200);
-  await page.keyboard.up('ArrowRight');
-  expect(Number(await status.getAttribute('data-feet-x'))).toBe(438);
+  try {
+    for (let step = 0; step < 20 && (await readFeet(page)).x < 438; step++) await page.clock.runFor(32);
+    await expect(canvas).toHaveAttribute('data-feet-x', '438');
+    await page.clock.runFor(100);
+    await expect(canvas).toHaveAttribute('data-feet-x', '438');
+  } finally {
+    await page.keyboard.up('ArrowRight');
+  }
 });
 
 test('touch drag on the joystick moves the hero', async ({ page }) => {
@@ -63,27 +77,33 @@ test('touch drag on the joystick moves the hero', async ({ page }) => {
   const centerY = bounds.y + bounds.height / 2;
   await joystick.dispatchEvent('pointerdown', { pointerId: 7, pointerType: 'touch', clientX: centerX, clientY: centerY });
   await joystick.dispatchEvent('pointermove', { pointerId: 7, pointerType: 'touch', clientX: centerX + 48, clientY: centerY });
-  await page.waitForTimeout(350);
-  await joystick.dispatchEvent('pointerup', { pointerId: 7, pointerType: 'touch', clientX: centerX + 48, clientY: centerY });
-  expect(Number(await page.locator('.prototype-status').getAttribute('data-feet-x'))).toBeGreaterThan(208);
+  try {
+    await expect(positionCanvas(page)).toHaveAttribute('data-feet-tile', '7,6');
+  } finally {
+    await joystick.dispatchEvent('pointerup', { pointerId: 7, pointerType: 'touch', clientX: centerX + 48, clientY: centerY });
+  }
 });
 
 test('hidden time does not move or catch up on resume', async ({ page }) => {
+  await page.clock.install();
   await page.goto('/?proto');
-  const status = page.locator('.prototype-status');
-  const before = Number(await status.getAttribute('data-feet-x'));
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+  await expect(positionCanvas(page)).toHaveAttribute('data-feet-tile', '6,6');
+  await pauseMovementClock(page);
+  const before = await readFeet(page);
+  const setHidden = (hidden: boolean) => page.evaluate((value) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value });
     document.dispatchEvent(new Event('visibilitychange'));
-  });
+  }, hidden);
+  await setHidden(true);
   await page.keyboard.down('ArrowRight');
-  await page.waitForTimeout(350);
-  expect(Number(await status.getAttribute('data-feet-x'))).toBe(before);
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
-  await page.keyboard.up('ArrowRight');
-  await page.waitForTimeout(50);
-  expect(Number(await status.getAttribute('data-feet-x'))).toBe(before);
+  try {
+    await page.clock.runFor(350);
+    expect(await readFeet(page)).toEqual(before);
+    await setHidden(false);
+    await page.clock.fastForward(1000);
+    expect(await readFeet(page)).toEqual(before);
+  } finally {
+    await page.keyboard.up('ArrowRight');
+  }
+  await walkToTile(page, 'prototype', 7, 6, 30);
 });
