@@ -28,6 +28,34 @@ function navigation(page: Page, frame: FrameLocator) {
   };
 }
 
+// Farm's camera is clamped to the west edge on this route. Read the visible hero
+// and exit cross so the test does not depend on the number of rendered frames.
+async function farmPosition(frame: FrameLocator) {
+  return frame.locator('#game canvas').evaluate((canvas: HTMLCanvasElement) => {
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Missing canvas context');
+    const { width, height } = canvas;
+    const pixels = context.getImageData(0, 0, width, height).data;
+    let left = width, right = -1, bottom = -1;
+    let exitTop = height, exitBottom = -1;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const x = (i / 4) % width;
+      const y = Math.floor(i / 4 / width);
+      const [red, green, blue] = [pixels[i], pixels[i + 1], pixels[i + 2]];
+      if (red === 250 && green === 204 && blue === 21) {
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        bottom = Math.max(bottom, y);
+      } else if (x < 32 && red === 255 && green === 243 && blue === 196) {
+        exitTop = Math.min(exitTop, y);
+        exitBottom = Math.max(exitBottom, y);
+      }
+    }
+    if (bottom < 0) throw new Error('Storm Monk was not visible on the Farm canvas');
+    return { x: (left + right) / 2, exitOffset: exitBottom < 0 ? null : bottom - (exitTop + exitBottom) / 2 };
+  });
+}
+
 test('M2 loop mines, sleeps, crafts two ingots, upgrades and re-equips in one Peaceful game', async ({ page, baseURL }, info) => {
   test.setTimeout(150_000);
   await page.clock.install();
@@ -56,7 +84,9 @@ test('M2 loop mines, sleeps, crafts two ingots, upgrades and re-equips in one Pe
   await nav.step('ArrowRight', 400);
   await nav.step('ArrowUp', 250);
   await nav.enter('ArrowRight', 'Farm');
-  await nav.step('ArrowRight', 700);
+  for (let i = 0; i < 26 && (await farmPosition(frame)).x < 204; i++) {
+    await nav.step('ArrowRight', 32);
+  }
   await nav.until('ArrowUp', prompt(frame), 'E Sleep');
   await page.clock.resume();
   await press();
@@ -64,9 +94,16 @@ test('M2 loop mines, sleeps, crafts two ingots, upgrades and re-equips in one Pe
   await expect(frame.getByTestId('world-day')).toHaveText('Day 2');
 
   await pause();
-  // The prompt disappears at row 7. Continue south to the middle of the row 8 exit lane.
-  await nav.until('ArrowDown', prompt(frame), '');
-  await nav.step('ArrowDown', 375);
+  // The feet box clears the lane when the bottom of the marker is a few pixels
+  // south of the center of the exit cross.
+  let exitOffset = (await farmPosition(frame)).exitOffset;
+  for (let i = 0; i < 30 && (exitOffset === null || exitOffset < 5); i++) {
+    await nav.step('ArrowDown', 32);
+    exitOffset = (await farmPosition(frame)).exitOffset;
+  }
+  expect(exitOffset).not.toBeNull();
+  expect(exitOffset).toBeGreaterThanOrEqual(5);
+  expect(exitOffset).toBeLessThanOrEqual(10);
   await nav.enter('ArrowLeft', 'Starbrook Village');
   await nav.step('ArrowDown', 250);
   await nav.enter('ArrowLeft', 'Whisperwood');
@@ -152,10 +189,14 @@ for (const touch of [false, true]) {
         expect(bounds?.width).toBeGreaterThanOrEqual(44);
         expect(bounds?.height).toBeGreaterThanOrEqual(44);
       }
-      if (touch) await page.screenshot({ path: info.outputPath('bag-panel-mobile.png') });
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
-      if (touch) await expect(hudBag).toBeFocused();
+      if (touch) {
+        await expect(hudBag).toBeFocused();
+        await hudBag.tap();
+        await expect(dialog.getByRole('button', { name: '2. Oak Log ×2', exact: true })).toBeVisible();
+        await page.screenshot({ path: info.outputPath('bag-panel-mobile.png') });
+      }
       expect(errors).toEqual([]);
     });
   });
