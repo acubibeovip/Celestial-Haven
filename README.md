@@ -26,12 +26,17 @@ npx playwright install chromium
 | `npm run check:maps` | Compare generated maps against committed JSON without writing files. |
 | `npm run validate:maps` | Validate Tiled JSON in `src/content/maps/` or a directory passed with `-- --dir <directory>`. |
 | `npm run build` | Validate content and maps, then build the static game into `dist/`. |
+| `npm run package:itch` | Rebuild and create a checked, deterministic itch.io ZIP in `release/`. |
 | `npm run preview` | Serve the built game for local inspection. |
 | `npm run test:prototype` | Test the dev-only map prototype and capture both sprite cell sizes. |
-| `npm run test:e2e` | Test the built game in Chromium. Run `npm run build` first. |
+| `npm run test:e2e` | Build and package the game, then run the Chromium suite, including the offline smoke from the extracted ZIP. |
 | `npm run check:m1-build` | Build and run the M1 production smoke checks. |
 
-Asset validation and itch.io packaging are deferred to M6-03 and M7-01, respectively.
+Asset validation is deferred to M6-03.
+
+## Early itch.io package
+
+Run `npm run package:itch` from a clean checkout to create `release/celestial-haven-<version>-<shortsha>.zip`. GitHub Actions also provides the `itch-package` artifact from successful packaging jobs on `main` for 30 days. Download and extract the Actions artifact wrapper to get the inner game ZIP for a restricted or draft itch.io page. The game ZIP has `index.html` at its root. Record restricted-page results in the [owner QA table](docs/qa/itch-upload-test.md). The title label shows the build version and short commit SHA. [ADR-027](docs/adr/ADR-027-early-itch-package.md)
 
 ## M1 local build check
 

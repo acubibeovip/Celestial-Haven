@@ -2,6 +2,8 @@ import { sessionErrorKeys, type ContentRegistry, type ValidationError } from '..
 import type { GameSession, Mode } from '../application/GameSession';
 import { confirmSelection, heroViewModels, initialSelection, reduceSelection, type HeroViewModel } from './selection';
 
+declare const __BUILD_LABEL__: string;
+
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
   if (className) element.className = className;
@@ -98,7 +100,7 @@ export function mountMenu(root: HTMLElement, { registry, session, initialReduced
       credits: button(text('ui.title.credits'), 'button', credits),
     };
     choices.append(...Object.values(options));
-    panel.append(crest, node('h1', undefined, text('ui.project_name')), choices);
+    panel.append(crest, node('h1', undefined, text('ui.project_name')), choices, node('p', 'build-label muted', __BUILD_LABEL__));
     screen.append(panel);
     show(screen, returnTo ? options[returnTo] : undefined);
   }
