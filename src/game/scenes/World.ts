@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { sessionErrorKeys, type ContentRegistry } from '../../application/ContentRegistry';
+import { upgradeRows } from '../../application/upgradeView';
 import { craftingRows } from '../../application/craftingView';
 import type { CraftStation } from '../../domain/crafting/craft';
 import { mountCraftingPanel } from '../../ui/craftingPanel';
@@ -71,7 +72,8 @@ export class World extends Phaser.Scene {
     const panel = mountWorldPanel(host, this.options.content.text, () => this.interact());
     this.panel = panel;
     const craftingPanel = mountCraftingPanel(
-      host, this.options.content.text, (id) => this.itemName(id), (id) => this.craftRecipe(id), this.options.reducedMotion,
+      host, this.options.content.text, (id) => this.itemName(id), (id) => this.craftRecipe(id),
+      (id) => this.upgrade(id), this.options.reducedMotion,
     );
     this.craftingPanel = craftingPanel;
     craftingPanel.onClose(() => {
@@ -91,6 +93,7 @@ export class World extends Phaser.Scene {
       const current = session.snapshot();
       if (current.phase !== 'playing') return;
       if (event.type === 'MapChanged') this.fade(() => this.place(current.player.location, panel.mapName));
+      else if (event.type === 'GearUpgraded') this.onUpgraded(event);
       else if (event.type === 'ItemCrafted') this.onCrafted(event);
       else if (event.type === 'ResourceGathered' || event.type === 'DayEnded') this.feedback(event);
     });
@@ -235,7 +238,12 @@ export class World extends Phaser.Scene {
     } else if (marker?.type === 'station') {
       const { content, session } = this.options;
       this.craftingStation = marker.station;
-      this.craftingPanel?.open(content.text(`ui.crafting.${marker.station}`), craftingRows(session.snapshot(), this.options.catalog, marker.station));
+      const snapshot = session.snapshot();
+      const catalog = this.options.catalog;
+      this.craftingPanel?.open(
+        content.text(`ui.crafting.${marker.station}`), craftingRows(snapshot, catalog, marker.station),
+        marker.station === 'forge' ? upgradeRows(snapshot, catalog) : undefined,
+      );
       if (this.panel) this.craftingPanel?.feedback.append(this.panel.toast);
     } else if (marker?.type === 'bed') {
       this.panel?.confirmSleep(() => {
@@ -289,12 +297,37 @@ export class World extends Phaser.Scene {
     if (!result.ok) this.panel?.announce(this.options.content.text(sessionErrorKeys[result.error]));
   }
 
-  private onCrafted(event: Extract<SessionEvent, { type: 'ItemCrafted' }>): void {
-    const { content, session } = this.options;
+  private refreshStation(): void {
+    const station = this.craftingStation;
+    if (!station) return;
+    const snapshot = this.options.session.snapshot();
+    const catalog = this.options.catalog;
+    this.craftingPanel?.render(
+      craftingRows(snapshot, catalog, station), station === 'forge' ? upgradeRows(snapshot, catalog) : undefined,
+    );
+  }
+
+  private upgrade(gearId: string): void {
+    if (!this.craftingPanel?.isOpen() || this.craftingStation !== 'forge') return;
+    const result = this.options.session.dispatch({ type: 'UpgradeGear', gearId });
+    if (!result.ok) this.panel?.announce(this.options.content.text(sessionErrorKeys[result.error]));
+  }
+
+  private onUpgraded(event: Extract<SessionEvent, { type: 'GearUpgraded' }>): void {
     this.refreshWorld();
-    if (this.craftingStation) {
-      this.craftingPanel?.render(craftingRows(session.snapshot(), this.options.catalog, this.craftingStation));
-    }
+    this.refreshStation();
+    const snapshot = this.options.session.snapshot();
+    if (snapshot.phase !== 'playing') return;
+    const gear = snapshot.player.gear.find(({ id }) => id === event.gearId);
+    if (gear) this.panel?.announce(formatWorldText(this.options.content.text, 'ui.upgrade.success', {
+      item: this.itemName(gear.defId), level: event.level, xp: event.xp,
+    }));
+  }
+
+  private onCrafted(event: Extract<SessionEvent, { type: 'ItemCrafted' }>): void {
+    const { content } = this.options;
+    this.refreshWorld();
+    this.refreshStation();
     const outputs = event.outputs.map(({ itemId, quantity }) => formatWorldText(
       content.text, 'ui.crafting.output', { item: this.itemName(itemId), quantity },
     )).join(', ');

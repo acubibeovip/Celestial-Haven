@@ -3,6 +3,8 @@ import type { ResourceNode } from '@domain/gathering/harvest';
 import type { BagSlot } from '@domain/inventory/types';
 import type { Progression } from '@domain/progression/types';
 
+import type { UpgradeRules } from '@domain/upgrade/upgradeGear';
+
 export type Mode = 'peaceful' | 'adventure';
 export type TemplateId = 'close' | 'ranged' | 'support';
 export type GearSlot = 'mainHand' | 'body' | 'accessory';
@@ -49,6 +51,7 @@ export interface ItemInfo {
 }
 
 export interface NewGameCatalog {
+  upgrades: UpgradeRules;
   recipes: Readonly<Record<string, RecipeInfo | undefined>>;
   resourceNodes: Readonly<Record<string, ResourceNode | undefined>>;
   progression: Progression;

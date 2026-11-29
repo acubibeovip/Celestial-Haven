@@ -3,6 +3,7 @@ import { expect, expectTypeOf, test } from 'vitest';
 import { z } from 'zod';
 import { heroSchema, type HeroDef } from '../../src/content/schema/hero';
 import { gearSchema, itemSchema, type ItemDef } from '../../src/content/schema/item';
+import { upgradesSchema } from '../../src/content/schema/upgrades';
 import { progressionSchema } from '../../src/content/schema/progression';
 import { templatesSchema, type TemplateDef } from '../../src/content/schema/template';
 import { createNewGame, projectStats } from '@domain/player/newGame';
@@ -29,10 +30,12 @@ const heroes = z.array(heroSchema).parse(readData('heroes.json'));
 const items = z.array(itemSchema).parse(readData('items.json'));
 const templates = templatesSchema.parse(readData('templates.json'));
 
+const upgrades = upgradesSchema.parse(readData('upgrades.json'));
 const progression = progressionSchema.parse(readData('progression.json'));
 
 const catalog = deepFreeze<NewGameCatalog>({
   progression,
+  upgrades,
   resourceNodes: {},
   recipes: {},
   heroes: Object.fromEntries(heroes.map((hero) => [hero.id, hero])),
@@ -69,7 +72,7 @@ test.each(heroes.flatMap(({ id, template }) => modes.map((mode) => ({ id, mode, 
       mode,
       level: 1,
       xp: 0,
-      coins: 0,
+      coins: 100,
       bag: Array<null>(24).fill(null),
       hotbar: [null, null, null, null],
       gear: [
@@ -107,6 +110,7 @@ test('creates deterministic, independent state from frozen inputs and has a 24-s
 
 const minimal: NewGameCatalog = {
   progression,
+  upgrades,
   resourceNodes: {},
   recipes: {},
   heroes: { [request.heroId]: { id: request.heroId, template: 'close' } },
@@ -132,14 +136,14 @@ test.each([
   expect(createNewGame(request, deepFreeze(badCatalog), initialLocation)).toEqual({ ok: false, error });
 });
 
-test('does not count unequipped gear or upgrade levels in projected stats', () => {
+test('ignores unequipped gear and counts upgrades on equipped gear', () => {
   const partial: PlayerState = {
     ...state,
     equipped: { mainHand: 'g1' },
     gear: state.gear.map((gear) => ({ ...gear, upgrade: 3 })),
   };
   expect(projectStats(deepFreeze(partial), catalog)).toEqual({
-    ok: true, value: { maxHp: 120, maxMana: 30, power: 15, guard: 10 },
+    ok: true, value: { maxHp: 120, maxMana: 30, power: 18, guard: 10 },
   });
 });
 

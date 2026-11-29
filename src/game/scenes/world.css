@@ -120,3 +120,6 @@
 .crafting-feedback .world-toast { position: static; transform: none; max-width: unset; margin-top: 8px; }
 .crafting-feedback .world-toast:empty { display: none; }
 .crafting-dialog[data-reduced-motion='true'] .button { transition: none; }
+
+.forge-tabs:not([hidden]) { display: flex; gap: 8px; margin-top: 12px; }
+.forge-tabs [aria-selected='true'] { border-color: var(--gold); background: #47334e; }

@@ -1,3 +1,7 @@
+import { createContentRegistry } from '@application/ContentRegistry';
+import { createNewGameCatalog } from '@application/createNewGameCatalog';
+import { createNewGame } from '@domain/player/newGame';
+import { readBundledContent } from '../../src/infrastructure/content/readBundledContent';
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { z } from 'zod';
@@ -47,4 +51,15 @@ test('real starter gear matches ADR-012 slots, template restrictions, and bonuse
       kind: 'gear', stackMax: 1, icon: `icon_${id.slice('item_'.length)}`, price: 0,
     });
   }
+});
+
+test('New Game grants the 100 provisional D67 starter coins', () => {
+  const registry = createContentRegistry(readBundledContent());
+  if (!registry.ok) throw new Error(JSON.stringify(registry.error));
+  const result = createNewGame(
+    { heroId: 'hero_storm_monk', mode: 'peaceful' },
+    createNewGameCatalog(registry.value),
+    { mapId: 'map_starbrook_village', x: 784, y: 280 },
+  );
+  expect(result).toMatchObject({ ok: true, value: { coins: 100 } });
 });

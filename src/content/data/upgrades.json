@@ -1,0 +1,129 @@
+{
+  "maxLevel": 3,
+  "bonusPercent": 15,
+  "costs": {
+    "copper": [
+      {
+        "inputs": [
+          {
+            "itemId": "item_copper_ingot",
+            "quantity": 2
+          },
+          {
+            "itemId": "item_stone",
+            "quantity": 2
+          }
+        ],
+        "coins": 20
+      },
+      {
+        "inputs": [
+          {
+            "itemId": "item_copper_ingot",
+            "quantity": 3
+          },
+          {
+            "itemId": "item_quartz",
+            "quantity": 1
+          }
+        ],
+        "coins": 50
+      },
+      {
+        "inputs": [
+          {
+            "itemId": "item_copper_ingot",
+            "quantity": 4
+          },
+          {
+            "itemId": "item_quartz_lens",
+            "quantity": 1
+          }
+        ],
+        "coins": 100
+      }
+    ],
+    "iron": [
+      {
+        "inputs": [
+          {
+            "itemId": "item_iron_ingot",
+            "quantity": 2
+          },
+          {
+            "itemId": "item_stone",
+            "quantity": 2
+          }
+        ],
+        "coins": 20
+      },
+      {
+        "inputs": [
+          {
+            "itemId": "item_iron_ingot",
+            "quantity": 3
+          },
+          {
+            "itemId": "item_quartz",
+            "quantity": 1
+          }
+        ],
+        "coins": 50
+      },
+      {
+        "inputs": [
+          {
+            "itemId": "item_iron_ingot",
+            "quantity": 4
+          },
+          {
+            "itemId": "item_quartz_lens",
+            "quantity": 1
+          }
+        ],
+        "coins": 100
+      }
+    ],
+    "starlite": [
+      {
+        "inputs": [
+          {
+            "itemId": "item_starlite_ingot",
+            "quantity": 2
+          },
+          {
+            "itemId": "item_stone",
+            "quantity": 2
+          }
+        ],
+        "coins": 20
+      },
+      {
+        "inputs": [
+          {
+            "itemId": "item_starlite_ingot",
+            "quantity": 3
+          },
+          {
+            "itemId": "item_quartz",
+            "quantity": 1
+          }
+        ],
+        "coins": 50
+      },
+      {
+        "inputs": [
+          {
+            "itemId": "item_starlite_ingot",
+            "quantity": 4
+          },
+          {
+            "itemId": "item_quartz_lens",
+            "quantity": 1
+          }
+        ],
+        "coins": 100
+      }
+    ]
+  }
+}
