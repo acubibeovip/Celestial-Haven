@@ -1,117 +1,55 @@
-import { expect, test, type FrameLocator, type Page } from '@playwright/test';
+import { expect, test, type FrameLocator } from '@playwright/test';
+import { pauseMovementClock, walkThroughExit, walkToTile } from '../support/walkToTile';
 import { startWorld } from './startWorld';
 
-type Direction = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight';
 const prompt = (frame: FrameLocator) => frame.getByTestId('interaction-prompt');
 const bag = (frame: FrameLocator) => frame.getByRole('dialog', { name: 'Bag & Equipment' });
-
-function navigation(page: Page, frame: FrameLocator) {
-  async function hold(key: Direction, action: () => Promise<void>) {
-    await page.keyboard.down(key);
-    try { await action(); } finally { await page.keyboard.up(key); }
-  }
-  return {
-    step: (key: Direction, ms: number) => hold(key, () => page.clock.runFor(ms)),
-    async until(key: Direction, target: ReturnType<FrameLocator['locator']>, name: string) {
-      let elapsed = 0;
-      await hold(key, async () => {
-        while (elapsed < 10400 && await target.textContent() !== name) {
-          await page.clock.runFor(80);
-          elapsed += 80;
-        }
-      });
-      await expect(target).toHaveText(name);
-    },
-    async enter(key: Direction, name: string) {
-      await this.until(key, frame.getByTestId('map-name'), name);
-    },
-  };
-}
-
-// Farm's camera is clamped to the west edge on this route. Read the visible hero
-// and exit cross so the test does not depend on the number of rendered frames.
-async function farmPosition(frame: FrameLocator) {
-  return frame.locator('#game canvas').evaluate((canvas: HTMLCanvasElement) => {
-    const context = canvas.getContext('2d');
-    if (!context) throw new Error('Missing canvas context');
-    const { width, height } = canvas;
-    const pixels = context.getImageData(0, 0, width, height).data;
-    let left = width, right = -1, bottom = -1;
-    let exitTop = height, exitBottom = -1;
-    for (let i = 0; i < pixels.length; i += 4) {
-      const x = (i / 4) % width;
-      const y = Math.floor(i / 4 / width);
-      const [red, green, blue] = [pixels[i], pixels[i + 1], pixels[i + 2]];
-      if (red === 250 && green === 204 && blue === 21) {
-        left = Math.min(left, x);
-        right = Math.max(right, x);
-        bottom = Math.max(bottom, y);
-      } else if (x < 32 && red === 255 && green === 243 && blue === 196) {
-        exitTop = Math.min(exitTop, y);
-        exitBottom = Math.max(exitBottom, y);
-      }
-    }
-    if (bottom < 0) throw new Error('Storm Monk was not visible on the Farm canvas');
-    return { x: (left + right) / 2, exitOffset: exitBottom < 0 ? null : bottom - (exitTop + exitBottom) / 2 };
-  });
-}
 
 test('M2 loop mines, sleeps, crafts two ingots, upgrades and re-equips in one Peaceful game', async ({ page, baseURL }, info) => {
   test.setTimeout(150_000);
   await page.clock.install();
   const { frame, errors } = await startWorld(page, baseURL);
-  const nav = navigation(page, frame);
   const toast = frame.getByTestId('world-toast');
   const press = () => page.keyboard.press('e');
-  const pause = async () => page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 100));
 
-  async function mine(name: string) {
-    await nav.until('ArrowLeft', prompt(frame), `E Mine ${name}`);
+  async function mine(x: number, name: string) {
+    await walkToTile(frame, 'map_crystal_hollow', x, 12, 100);
+    await expect(prompt(frame)).toHaveText(`E Mine ${name}`);
     await press();
     await expect(toast).toHaveText(`+2 ${name} · +6 XP`);
   }
 
-  await pause();
-  await nav.step('ArrowDown', 250);
-  await nav.enter('ArrowLeft', 'Whisperwood');
-  await nav.enter('ArrowLeft', 'Crystal Hollow');
-  await mine('Copper Ore');
-  await mine('Coal');
-  await mine('Stone');
-  await mine('Copper Ore');
-  await nav.enter('ArrowRight', 'Whisperwood');
-  await nav.enter('ArrowRight', 'Starbrook Village');
-  await nav.step('ArrowRight', 400);
-  await nav.step('ArrowUp', 250);
-  await nav.enter('ArrowRight', 'Farm');
-  for (let i = 0; i < 26 && (await farmPosition(frame)).x < 204; i++) {
-    await nav.step('ArrowRight', 32);
-  }
-  await nav.until('ArrowUp', prompt(frame), 'E Sleep');
+  await pauseMovementClock(page);
+  await walkToTile(frame, 'map_starbrook_village', 24, 9, 30);
+  await walkThroughExit(frame, 'ArrowLeft', 'map_whisperwood');
+  await walkThroughExit(frame, 'ArrowLeft', 'map_crystal_hollow');
+  await mine(33, 'Copper Ore');
+  await mine(30, 'Coal');
+  await mine(27, 'Stone');
+  await mine(24, 'Copper Ore');
+  await walkThroughExit(frame, 'ArrowRight', 'map_whisperwood');
+  await walkThroughExit(frame, 'ArrowRight', 'map_starbrook_village');
+  await walkToTile(frame, 'map_starbrook_village', 5, 8, 70);
+  await walkThroughExit(frame, 'ArrowRight', 'map_farm');
+  await walkToTile(frame, 'map_farm', 6, 8, 50);
+  await walkToTile(frame, 'map_farm', 6, 5, 50);
+  await expect(prompt(frame)).toHaveText('E Sleep');
   await page.clock.resume();
   await press();
   await frame.getByRole('dialog', { name: 'Sleep until tomorrow?' }).getByRole('button', { name: 'Yes' }).click();
   await expect(frame.getByTestId('world-day')).toHaveText('Day 2');
 
-  await pause();
-  // The feet box clears the lane when the bottom of the marker is a few pixels
-  // south of the center of the exit cross.
-  let exitOffset = (await farmPosition(frame)).exitOffset;
-  for (let i = 0; i < 30 && (exitOffset === null || exitOffset < 5); i++) {
-    await nav.step('ArrowDown', 32);
-    exitOffset = (await farmPosition(frame)).exitOffset;
-  }
-  expect(exitOffset).not.toBeNull();
-  expect(exitOffset).toBeGreaterThanOrEqual(5);
-  expect(exitOffset).toBeLessThanOrEqual(10);
-  await nav.enter('ArrowLeft', 'Starbrook Village');
-  await nav.step('ArrowDown', 250);
-  await nav.enter('ArrowLeft', 'Whisperwood');
-  await nav.enter('ArrowLeft', 'Crystal Hollow');
-  await mine('Copper Ore');
-  await nav.enter('ArrowRight', 'Whisperwood');
-  await nav.enter('ArrowRight', 'Starbrook Village');
-  await nav.until('ArrowRight', prompt(frame), 'E Forge');
+  await pauseMovementClock(page);
+  await walkToTile(frame, 'map_farm', 6, 8, 50);
+  await walkThroughExit(frame, 'ArrowLeft', 'map_starbrook_village');
+  await walkToTile(frame, 'map_starbrook_village', 36, 9, 30);
+  await walkThroughExit(frame, 'ArrowLeft', 'map_whisperwood');
+  await walkThroughExit(frame, 'ArrowLeft', 'map_crystal_hollow');
+  await mine(33, 'Copper Ore');
+  await walkThroughExit(frame, 'ArrowRight', 'map_whisperwood');
+  await walkThroughExit(frame, 'ArrowRight', 'map_starbrook_village');
+  await walkToTile(frame, 'map_starbrook_village', 26, 9, 230);
+  await expect(prompt(frame)).toHaveText('E Forge');
   await page.clock.resume();
   await press();
   const forge = frame.getByRole('dialog', { name: 'Forge' });
@@ -153,11 +91,11 @@ for (const touch of [false, true]) {
     test('moves a stack and explains why a material cannot be assigned to the hotbar', async ({ page, baseURL }, info) => {
       await page.clock.install();
       const { frame, errors } = await startWorld(page, baseURL, touch);
-      const nav = navigation(page, frame);
-      await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 100));
-      await nav.step('ArrowDown', 250);
-      await nav.enter('ArrowLeft', 'Whisperwood');
-      await nav.until('ArrowLeft', prompt(frame), 'E Gather Oak Log');
+      await pauseMovementClock(page);
+      await walkToTile(frame, 'map_starbrook_village', 24, 9, 30);
+      await walkThroughExit(frame, 'ArrowLeft', 'map_whisperwood');
+      await walkToTile(frame, 'map_whisperwood', 33, 12, 50);
+      await expect(prompt(frame)).toHaveText('E Gather Oak Log');
       await page.keyboard.press('e');
       await expect(frame.getByTestId('world-toast')).toHaveText('+2 Oak Log · +4 XP');
       await page.clock.resume();

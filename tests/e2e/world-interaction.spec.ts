@@ -1,4 +1,5 @@
-import { expect, test, type FrameLocator, type Page } from '@playwright/test';
+import { expect, test, type FrameLocator } from '@playwright/test';
+import { pauseMovementClock, readFeet, walkThroughExit, walkToTile } from '../support/walkToTile';
 import { startWorld } from './startWorld';
 
 const map = (frame: FrameLocator) => frame.getByTestId('map-name');
@@ -7,53 +8,14 @@ const day = (frame: FrameLocator) => frame.getByTestId('world-day');
 const xp = (frame: FrameLocator) => frame.getByTestId('world-xp');
 const toast = (frame: FrameLocator) => frame.getByTestId('world-toast');
 
-async function walk(page: Page, key: string, until: () => Promise<unknown>) {
-  await page.keyboard.down(key);
-  try {
-    await until();
-  } finally {
-    await page.keyboard.up(key);
-  }
-}
-
-async function stepTiles(page: Page, key: string, tiles: number) {
-  await walk(page, key, () => page.waitForTimeout(tiles * 250));
-}
-
-async function enter(page: Page, frame: FrameLocator, key: string, destination: string) {
-  await walk(page, key, () => expect(map(frame)).toHaveText(destination, { timeout: 10_000 }));
-}
-
-async function approachOak(page: Page, frame: FrameLocator) {
-  await walk(page, 'ArrowLeft', () => expect(prompt(frame)).toHaveText('E Gather Oak Log', { timeout: 3000 }));
-}
-
-async function alignWithFarmDoor(page: Page, frame: FrameLocator) {
-  // The farm camera is clamped at its west edge. The hero's colored rectangle is at world x.
-  const canvas = frame.locator('#game canvas');
-  await walk(page, 'ArrowRight', () => expect.poll(() => canvas.evaluate((element: HTMLCanvasElement) => {
-    const context = element.getContext('2d');
-    if (!context) throw new Error('Missing canvas context.');
-    const { width, height } = element;
-    const pixels = context.getImageData(0, 0, width, height).data;
-    let left = width;
-    let right = -1;
-    for (let i = 0; i < pixels.length; i += 4) {
-      if (pixels[i] !== 250 || pixels[i + 1] !== 204 || pixels[i + 2] !== 21) continue;
-      const x = (i / 4) % width;
-      left = Math.min(left, x);
-      right = Math.max(right, x);
-    }
-    return right < 0 ? 0 : (left + right) / 2;
-  }), { intervals: [16], timeout: 3000 }).toBeGreaterThanOrEqual(204));
-}
-
 test('T03/T04 gathers once by E, cancels sleep with Esc, then sleeps and gathers after respawn', async ({ page, baseURL }, info) => {
   test.setTimeout(50_000);
+  await page.clock.install();
   const { frame, errors } = await startWorld(page, baseURL);
-  await stepTiles(page, 'ArrowDown', 1);
-  await enter(page, frame, 'ArrowLeft', 'Whisperwood');
-  await approachOak(page, frame);
+  await pauseMovementClock(page);
+  await walkToTile(frame, 'map_starbrook_village', 24, 9, 30);
+  await walkThroughExit(frame, 'ArrowLeft', 'map_whisperwood');
+  await walkToTile(frame, 'map_whisperwood', 33, 12, 50);
 
   await page.keyboard.press('e');
   await expect(toast(frame)).toHaveText('+2 Oak Log · +4 XP');
@@ -65,12 +27,13 @@ test('T03/T04 gathers once by E, cancels sleep with Esc, then sleeps and gathers
   await expect(xp(frame)).toHaveText('Lv 1 · 4/100');
   await expect(prompt(frame)).toHaveText('Regrows in 1 day');
 
-  await enter(page, frame, 'ArrowRight', 'Starbrook Village');
-  await stepTiles(page, 'ArrowRight', 2);
-  await stepTiles(page, 'ArrowUp', 1);
-  await enter(page, frame, 'ArrowRight', 'Farm');
-  await alignWithFarmDoor(page, frame);
-  await walk(page, 'ArrowUp', () => expect(prompt(frame)).toHaveText('E Sleep', { timeout: 2500 }));
+  await walkThroughExit(frame, 'ArrowRight', 'map_starbrook_village');
+  await walkToTile(frame, 'map_starbrook_village', 5, 8, 70);
+  await walkThroughExit(frame, 'ArrowRight', 'map_farm');
+  await walkToTile(frame, 'map_farm', 6, 8, 50);
+  await walkToTile(frame, 'map_farm', 6, 5, 50);
+  await expect(prompt(frame)).toHaveText('E Sleep');
+  await page.clock.resume();
   await page.keyboard.press('e');
   const dialog = frame.getByRole('dialog', { name: 'Sleep until tomorrow?' });
   await expect(dialog).toBeVisible();
@@ -87,14 +50,13 @@ test('T03/T04 gathers once by E, cancels sleep with Esc, then sleeps and gathers
   await expect(day(frame)).toHaveText('Day 2');
   await expect(toast(frame)).toHaveText('Day 2');
 
-  await walk(page, 'ArrowDown', async () => {
-    await expect.poll(() => prompt(frame).isVisible(), { intervals: [16], timeout: 2500 }).toBe(false);
-    await page.waitForTimeout(400);
-  });
-  await enter(page, frame, 'ArrowLeft', 'Starbrook Village');
-  await stepTiles(page, 'ArrowDown', 1);
-  await enter(page, frame, 'ArrowLeft', 'Whisperwood');
-  await approachOak(page, frame);
+  await pauseMovementClock(page);
+  await walkToTile(frame, 'map_farm', 6, 8, 50);
+  await walkThroughExit(frame, 'ArrowLeft', 'map_starbrook_village');
+  await walkToTile(frame, 'map_starbrook_village', 36, 9, 30);
+  await walkThroughExit(frame, 'ArrowLeft', 'map_whisperwood');
+  await walkToTile(frame, 'map_whisperwood', 33, 12, 50);
+  await page.clock.resume();
   await page.keyboard.press('e');
   await expect(toast(frame)).toHaveText('+2 Oak Log · +4 XP');
   await expect(xp(frame)).toHaveText('Lv 1 · 8/100');
@@ -125,13 +87,17 @@ test.describe('touch world interaction', () => {
       }
     }
     try {
-      // Cross one row using fixed simulation time regardless of runner scheduling.
-      await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 500));
-      await drag(0, 50, () => page.clock.runFor(250));
+      await pauseMovementClock(page);
+      await drag(0, 50, async () => {
+        // Match the feet-box alignment used for the village's one-tile exit lane.
+        for (let step = 0; step < 30 && (await readFeet(frame)).y < 9 * 32 + 21; step++) {
+          await page.clock.runFor(32);
+        }
+        expect((await readFeet(frame)).tile).toBe('24,9');
+      });
       await drag(-50, 0, async () => {
-        // Stop the drag within one short simulation step of arrival.
-        for (let step = 0; step < 36 && await map(frame).textContent() === 'Starbrook Village'; step++) {
-          await page.clock.runFor(180);
+        for (let step = 0; step < 60 && (await readFeet(frame)).mapId === 'map_starbrook_village'; step++) {
+          await page.clock.runFor(128);
         }
       });
       await page.clock.resume();

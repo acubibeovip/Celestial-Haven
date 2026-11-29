@@ -2,6 +2,8 @@ import { expect, test, type CDPSession, type FrameLocator, type Locator } from '
 import elements from '../../src/content/data/elements.json' with { type: 'json' };
 import heroes from '../../src/content/data/heroes.json' with { type: 'json' };
 import strings from '../../src/content/data/strings.en.json' with { type: 'json' };
+import { expectCanvasContent } from '../support/canvasScreenshot';
+import { readFeet } from '../support/walkToTile';
 import { openMenu } from './openMenu';
 import { walkOfflineToFarm } from './startWorld';
 
@@ -51,28 +53,6 @@ async function endDrag(touch: CDPSession): Promise<void> {
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
-async function markerXOnFarm(canvas: Locator): Promise<number> {
-  return canvas.evaluate((element: HTMLCanvasElement) => {
-    const color = Number.parseInt(element.dataset.heroElementColor?.slice(1) ?? '', 16);
-    const context = element.getContext('2d');
-    if (!context || !Number.isFinite(color)) throw new Error('Cannot sample the hero marker.');
-
-    const pixels = context.getImageData(0, 0, element.width, element.height).data;
-    let left = element.width;
-    let right = -1;
-    for (let i = 0; i < pixels.length; i += 4) {
-      if (pixels[i] === (color >> 16) && pixels[i + 1] === ((color >> 8) & 255)
-        && pixels[i + 2] === (color & 255) && pixels[i + 3] === 255) {
-        const x = (i / 4) % element.width;
-        left = Math.min(left, x);
-        right = Math.max(right, x);
-      }
-    }
-    if (right < 0) throw new Error('Hero marker is missing from the rendered farm.');
-    return (left + right) / 2;
-  });
-}
-
 async function setHidden(canvas: Locator, hidden: boolean): Promise<void> {
   await canvas.evaluate((element, hidden) => {
     const document = element.ownerDocument;
@@ -116,19 +96,19 @@ test.describe('touch acceptance', () => {
         }
       }
 
-      // The farm's west spawn keeps the camera clamped, so canvas pixels show actual movement.
+      await expectCanvasContent(canvas, '.world-panel, .virtual-joystick { visibility: hidden }');
       await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 500));
-      const before = await markerXOnFarm(canvas);
+      const before = (await readFeet(frame)).x;
       await beginDrag(frame, touch, 1);
       try {
         await setHidden(canvas, true);
         await page.clock.runFor(500);
-        expect(await markerXOnFarm(canvas)).toBe(before);
+        expect((await readFeet(frame)).x).toBe(before);
         await setHidden(canvas, false);
         await page.clock.fastForward(1000);
-        expect(await markerXOnFarm(canvas)).toBe(before);
+        expect((await readFeet(frame)).x).toBe(before);
         await page.clock.runFor(100);
-        expect(await markerXOnFarm(canvas)).toBeGreaterThan(before);
+        expect((await readFeet(frame)).x).toBeGreaterThan(before);
       } finally {
         await endDrag(touch);
       }

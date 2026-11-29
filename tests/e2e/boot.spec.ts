@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectCanvasContent } from '../support/canvasScreenshot';
 
 test('renders the Boot scene from the built page in an iframe', async ({ page, baseURL }) => {
   // Page-level events also cover child frames.
@@ -14,14 +15,7 @@ test('renders the Boot scene from the built page in an iframe', async ({ page, b
   }, new URL('index.html', baseURL).href);
 
   const canvas = page.frameLocator('iframe').locator('canvas');
-  await expect(canvas).toBeVisible();
-  await expect.poll(() => canvas.evaluate((element: HTMLCanvasElement) => {
-    // The Boot scene draws white text on a dark background.
-    const pixels = element.getContext('2d')?.getImageData(120, 110, 240, 50).data;
-    return pixels?.some((channel, index) =>
-      index % 4 === 0 && channel === 255 &&
-      pixels[index + 1] === 255 && pixels[index + 2] === 255 && pixels[index + 3] === 255);
-  })).toBe(true);
+  await expectCanvasContent(canvas, '#app { visibility: hidden }');
   expect(errors).toEqual([]);
 });
 
