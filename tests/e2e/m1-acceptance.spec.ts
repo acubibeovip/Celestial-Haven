@@ -3,6 +3,7 @@ import elements from '../../src/content/data/elements.json' with { type: 'json' 
 import heroes from '../../src/content/data/heroes.json' with { type: 'json' };
 import strings from '../../src/content/data/strings.en.json' with { type: 'json' };
 import { openMenu } from './openMenu';
+import { walkOfflineToFarm } from './startWorld';
 
 const worldCanvas = (frame: FrameLocator) => frame.locator('#game.world-active canvas');
 
@@ -139,18 +140,10 @@ test.describe('touch acceptance', () => {
 });
 
 test('T18 partial starts a game and enters Farm with all network requests blocked after load', async ({
-  page, context, baseURL,
+  page, baseURL,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const { frame, errors } = await openMenu(page, baseURL);
-  await context.route('**/*', (route) => route.abort());
-  await context.setOffline(true);
-  await startGame(frame, 'Storm Monk', 'Peaceful');
-  await page.keyboard.down('ArrowRight');
-  try {
-    await expect(frame.getByTestId('map-name')).toHaveText('Farm', { timeout: 10_000 });
-  } finally {
-    await page.keyboard.up('ArrowRight');
-  }
+  await walkOfflineToFarm(page, frame);
   expect(errors).toEqual([]);
 });

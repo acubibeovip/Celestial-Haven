@@ -368,3 +368,5 @@ h1:focus { outline: none; }
 @media (max-width: 340px) {
   .modes { grid-template-columns: minmax(0, 1fr); }
 }
+
+.build-label { font-size: 0.8rem; }
