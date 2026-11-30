@@ -2,77 +2,44 @@ import { sessionErrorKeys, type ContentRegistry } from '../application/ContentRe
 import type { UpgradeRow } from '../application/upgradeView';
 import type { CraftingRow } from '../application/craftingView';
 import { formatWorldText } from '../application/worldFeedback';
-import { dismissOnBackdrop } from './dialogBackdrop';
+import { createButton, disableWithReason } from './components/Button';
+import { createDialog } from './components/Dialog';
+import { createListRow } from './components/ListRow';
+import { createTabs } from './components/Tabs';
 
 export function mountCraftingPanel(
   host: HTMLElement, text: ContentRegistry['text'], nameItem: (id: string) => string,
   onCraft: (recipeId: string) => void, onUpgrade: (gearId: string) => void, reducedMotion: boolean,
 ) {
-  const dialog = document.createElement('dialog');
-  dialog.className = 'crafting-dialog';
-  dialog.dataset.reducedMotion = String(reducedMotion);
-  const heading = document.createElement('h2');
-  heading.id = 'crafting-title';
-  dialog.setAttribute('aria-labelledby', heading.id);
-  const close = document.createElement('button');
-  close.className = 'button';
-  close.type = 'button';
-  close.textContent = text('ui.back');
-  const header = document.createElement('header');
-  header.append(heading, close);
+  const dialog = createDialog({
+    host, className: 'crafting-dialog', id: 'crafting-title', title: '',
+    closeLabel: text('ui.back'), reducedMotion, arrows: ['ArrowUp', 'ArrowDown'],
+  });
   const body = document.createElement('div');
   body.id = 'forge-panel';
   const list = document.createElement('ol');
   body.append(list);
-  const tabs = document.createElement('div');
-  tabs.className = 'forge-tabs';
-  tabs.setAttribute('role', 'tablist');
-  const craftTab = document.createElement('button');
-  const upgradeTab = document.createElement('button');
-  for (const [button, key] of [[craftTab, 'ui.crafting.craft'], [upgradeTab, 'ui.upgrade.tab']] as const) {
-    button.type = 'button';
-    button.setAttribute('role', 'tab');
-    button.setAttribute('aria-controls', 'forge-panel');
-    button.className = 'button';
-    button.textContent = text(key);
-    tabs.append(button);
-  }
   let recipes: readonly CraftingRow[] = [];
   let gear: readonly UpgradeRow[] | undefined;
   let upgrading = false;
+  const tabs = createTabs({ craft: text('ui.crafting.craft'), upgrade: text('ui.upgrade.tab') }, body, (key) => {
+    upgrading = key === 'upgrade';
+    renderPanel();
+  });
+  tabs.element.className = 'forge-tabs';
   const feedback = document.createElement('div');
   feedback.className = 'crafting-feedback';
-  dialog.append(header, tabs, feedback, body);
-  host.ownerDocument.body.append(dialog);
-
-  let restoreFocus: HTMLElement | undefined;
-  dialog.addEventListener('close', () => {
-    if (restoreFocus?.isConnected && restoreFocus.getClientRects().length) restoreFocus.focus();
-    else host.focus();
-    restoreFocus = undefined;
-  });
-  dismissOnBackdrop(dialog, () => dialog.close());
-  close.addEventListener('click', () => dialog.close());
-  dialog.addEventListener('keydown', (event) => {
-    if (!['Tab', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
-    event.preventDefault();
-    const buttons = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'))
-      .filter((button) => button.tabIndex >= 0 && !button.closest('[hidden]'));
-    const current = buttons.findIndex((button) => button === document.activeElement);
-    const backward = event.key === 'ArrowUp' || (event.key === 'Tab' && event.shiftKey);
-    buttons[(current + (backward ? -1 : 1) + buttons.length) % buttons.length]?.focus();
-  });
+  dialog.element.append(tabs.element, feedback, body);
+  host.ownerDocument.body.append(dialog.element);
 
   function render(rows: readonly CraftingRow[]): void {
     const active = document.activeElement;
     const activeRecipe = active instanceof HTMLButtonElement ? active.dataset.recipeId : undefined;
     let focusedReplacement: HTMLButtonElement | undefined;
     list.replaceChildren(...rows.map((row) => {
-      const entry = document.createElement('li');
-      const title = document.createElement('h3');
-      title.textContent = row.outputs.map(({ itemId, quantity }) =>
+      const entry = createListRow(row.outputs.map(({ itemId, quantity }) =>
         formatWorldText(text, 'ui.crafting.output', { item: nameItem(itemId), quantity }),
-      ).join(', ');
+      ).join(', '));
       const inputs = document.createElement('ul');
       for (const { itemId, have, need } of row.inputs) {
         const input = document.createElement('li');
@@ -86,25 +53,17 @@ export function mountCraftingPanel(
 
       const xp = document.createElement('p');
       xp.textContent = formatWorldText(text, row.firstTime ? 'ui.crafting.xp_first' : 'ui.crafting.xp', { xp: row.xp });
-      const button = document.createElement('button');
-      button.className = 'button button-primary';
-      button.type = 'button';
-      button.textContent = text('ui.crafting.craft');
+      const button = createButton(text('ui.crafting.craft'), () => onCraft(row.recipeId), 'primary');
       button.dataset.recipeId = row.recipeId;
-      button.disabled = row.reason !== undefined;
-      button.addEventListener('click', () => onCraft(row.recipeId));
-      entry.append(title, inputs, xp, button);
+      entry.append(inputs, xp, button);
       if (row.reason) {
-        const reason = document.createElement('p');
-        reason.textContent = text(row.reason === 'INSUFFICIENT_ITEMS' ? 'ui.crafting.missing_items' : sessionErrorKeys[row.reason]);
-        reason.id = `craft-reason-${row.recipeId}`;
-        button.setAttribute('aria-describedby', reason.id);
-        entry.append(reason);
+        const reason = text(row.reason === 'INSUFFICIENT_ITEMS' ? 'ui.crafting.missing_items' : sessionErrorKeys[row.reason]);
+        entry.append(disableWithReason(button, reason, `craft-reason-${row.recipeId}`));
       }
       if (row.recipeId === activeRecipe && !button.disabled) focusedReplacement = button;
       return entry;
     }));
-    if (activeRecipe) (focusedReplacement ?? close).focus({ preventScroll: true });
+    if (activeRecipe) (focusedReplacement ?? dialog.close).focus({ preventScroll: true });
   }
 
   function renderUpgrades(rows: readonly UpgradeRow[]): void {
@@ -112,10 +71,9 @@ export function mountCraftingPanel(
     const activeGear = active instanceof HTMLButtonElement ? active.dataset.gearId : undefined;
     let replacement: HTMLButtonElement | undefined;
     list.replaceChildren(...rows.map((row) => {
-      const entry = document.createElement('li');
-      const title = document.createElement('h3');
-      title.textContent = formatWorldText(text, 'ui.upgrade.gear_level', { item: nameItem(row.itemId), level: row.level });
-      entry.append(title);
+      const entry = createListRow(formatWorldText(text, 'ui.upgrade.gear_level', {
+        item: nameItem(row.itemId), level: row.level,
+      }));
       if (row.coins) {
         const costs = document.createElement('ul');
         for (const cost of [...row.costs.map(({ itemId, have, need }) => ({ item: nameItem(itemId), have, need })),
@@ -133,68 +91,51 @@ export function mountCraftingPanel(
         line.textContent = formatWorldText(text, 'ui.upgrade.stat_preview', { stat: text(`ui.upgrade.stat_${stat.toLowerCase()}`), before, after });
         entry.append(line);
       }
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'button button-primary';
+      const button = createButton(text('ui.upgrade.tab'), () => onUpgrade(row.gearId), 'primary');
       button.dataset.gearId = row.gearId;
-      button.textContent = text('ui.upgrade.tab');
-      button.disabled = row.reason !== undefined;
-      button.addEventListener('click', () => onUpgrade(row.gearId));
       entry.append(button);
       if (row.reason) {
-        const reason = document.createElement('p');
-        reason.id = `upgrade-reason-${row.gearId}`;
-        reason.textContent = text(row.reason === 'INSUFFICIENT_ITEMS' ? 'ui.crafting.missing_items' : sessionErrorKeys[row.reason]);
-        button.setAttribute('aria-describedby', reason.id);
-        entry.append(reason);
+        const reason = text(row.reason === 'INSUFFICIENT_ITEMS' ? 'ui.crafting.missing_items' : sessionErrorKeys[row.reason]);
+        entry.append(disableWithReason(button, reason, `upgrade-reason-${row.gearId}`));
       }
       if (row.gearId === activeGear && !button.disabled) replacement = button;
       return entry;
     }));
-    if (activeGear) (replacement ?? upgradeTab).focus({ preventScroll: true });
+    if (replacement) replacement.focus({ preventScroll: true });
+    else if (activeGear) tabs.focus('upgrade');
   }
 
   function renderPanel(): void {
-    tabs.hidden = gear === undefined;
-    if (gear === undefined) body.removeAttribute('role');
-    else body.setAttribute('role', 'tabpanel');
-    for (const [tab, selected] of [[craftTab, !upgrading], [upgradeTab, upgrading]] as const) {
-      tab.setAttribute('aria-selected', String(selected));
-      tab.tabIndex = selected ? 0 : -1;
+    tabs.element.hidden = gear === undefined;
+    if (gear === undefined) {
+      body.removeAttribute('role');
+      body.removeAttribute('aria-labelledby');
+    } else {
+      body.setAttribute('role', 'tabpanel');
+      tabs.select(upgrading ? 'upgrade' : 'craft');
     }
     if (upgrading && gear) renderUpgrades(gear);
     else render(recipes);
   }
-  tabs.addEventListener('keydown', (event) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    event.preventDefault();
-    (upgrading ? craftTab : upgradeTab).click();
-    (upgrading ? upgradeTab : craftTab).focus();
-  });
-  craftTab.addEventListener('click', () => { upgrading = false; renderPanel(); });
-  upgradeTab.addEventListener('click', () => { upgrading = true; renderPanel(); });
 
   return {
     feedback,
-    isOpen: () => dialog.open,
+    isOpen: dialog.isOpen,
     open(title: string, rows: readonly CraftingRow[], upgrades?: readonly UpgradeRow[]): void {
-      if (dialog.open) return;
-      restoreFocus = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
-      heading.textContent = title;
+      if (dialog.isOpen()) return;
+      dialog.heading.textContent = title;
       recipes = rows;
       gear = upgrades;
       upgrading = false;
       renderPanel();
-      dialog.showModal();
-      dialog.scrollTop = 0;
-      close.focus();
+      dialog.open();
     },
-    onClose: (callback: () => void) => dialog.addEventListener('close', callback),
+    onClose: dialog.onClose,
     render(rows: readonly CraftingRow[], upgrades?: readonly UpgradeRow[]): void {
       recipes = rows;
       gear = upgrades;
       renderPanel();
     },
-    destroy: () => dialog.remove(),
+    destroy: dialog.destroy,
   };
 }

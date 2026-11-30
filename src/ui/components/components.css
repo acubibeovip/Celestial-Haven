@@ -1,0 +1,63 @@
+button, input { font: inherit; }
+button { color: inherit; cursor: pointer; }
+button:disabled { cursor: default; }
+
+button, .mode { min-inline-size: var(--control-min); min-block-size: var(--control-min); }
+
+button:focus-visible,
+.mode:has(input:focus-visible) {
+  outline: var(--s3) solid var(--focus-ring);
+  outline-offset: var(--s3);
+}
+
+.button {
+  padding: var(--s10) var(--s20);
+  background: var(--surface-raised);
+  border: var(--s1) solid var(--button-line);
+  border-radius: var(--r8);
+  font-weight: var(--weight-control);
+  transition: background-color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease);
+}
+
+.button:hover { background: var(--hover); }
+.button-quiet { background: transparent; }
+
+.button-primary {
+  color: var(--ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.button-primary:hover { background: var(--focus-ring); }
+
+.button-primary:disabled {
+  color: var(--disabled-text);
+  background: var(--disabled-bg);
+  border-color: var(--disabled-line);
+}
+
+.ui-dialog {
+  z-index: var(--z-dialog);
+  color: var(--text);
+  background: var(--dialog-bg);
+  border: var(--s1) solid var(--hud-line);
+  border-radius: var(--r8);
+  padding: var(--s16);
+}
+
+.ui-dialog::backdrop { background: var(--backdrop); }
+.hud-chip, .world-toast:not(:empty) {
+  padding: var(--s6) var(--s10);
+  border: var(--s1) solid var(--hud-line);
+  border-radius: var(--r8);
+  background: var(--hud-bg);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: var(--s1);
+  height: var(--s1);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

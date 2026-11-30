@@ -2,40 +2,25 @@ import { bagActionError, bagSnapshot, type BagCommand, type BagSelection } from 
 import { sessionErrorKeys, type ContentRegistry } from '../application/ContentRegistry';
 import type { GameSession } from '../application/GameSession';
 import { formatWorldText } from '../application/worldFeedback';
-import { dismissOnBackdrop } from './dialogBackdrop';
+import { createButton, disableWithReason } from './components/Button';
+import { createDialog } from './components/Dialog';
 
 export function mountBagPanel(
   host: HTMLElement, session: GameSession, catalog: Parameters<typeof bagSnapshot>[1],
   text: ContentRegistry['text'], itemName: (id: string) => string, reducedMotion: boolean,
 ) {
-  const dialog = document.createElement('dialog');
-  dialog.className = 'crafting-dialog bag-dialog';
-  dialog.dataset.reducedMotion = String(reducedMotion);
-  const title = document.createElement('h2');
-  title.id = 'bag-title';
-  title.textContent = text('ui.bag.title');
-  dialog.setAttribute('aria-labelledby', title.id);
-  const header = document.createElement('header');
-  const close = button(text('ui.back'), () => dialog.close());
-  header.append(title, close);
+  const dialog = createDialog({
+    host, className: 'crafting-dialog bag-dialog', id: 'bag-title', title: text('ui.bag.title'),
+    closeLabel: text('ui.back'), reducedMotion, arrows: ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'],
+  });
   const content = document.createElement('div');
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
-  dialog.append(header, status, content);
-  document.body.append(dialog);
+  dialog.element.append(status, content);
+  host.ownerDocument.body.append(dialog.element);
 
   let selection: BagSelection | undefined;
   let moveFrom: number | undefined;
-  let restoreFocus: HTMLElement | undefined;
-
-  function button(label: string, action: () => void): HTMLButtonElement {
-    const control = document.createElement('button');
-    control.type = 'button';
-    control.className = 'button';
-    control.textContent = label;
-    control.addEventListener('click', action);
-    return control;
-  }
 
   function dispatch(command: BagCommand): void {
     const result = session.dispatch(command);
@@ -81,7 +66,7 @@ export function mountBagPanel(
     }
 
     function select(target: BagSelection, key: string, label: string): HTMLButtonElement {
-      const control = button(label, () => {
+      const control = createButton(label, () => {
         if (target.type === 'bag' && moveFrom !== undefined) {
           const from = moveFrom;
           moveFrom = undefined;
@@ -110,10 +95,7 @@ export function mountBagPanel(
       if (moveFrom !== undefined) {
         const reason = bagActionError(player, { type: 'MoveBagSlot', from: moveFrom, to: index }, catalog);
         if (reason) {
-          control.disabled = true;
-          const message = document.createElement('span');
-          message.textContent = text(sessionErrorKeys[reason]);
-          control.append(message);
+          control.append(disableWithReason(control, text(sessionErrorKeys[reason]), `bag-target-reason-${index}`, 'span'));
         }
       }
       grid.append(control);
@@ -132,23 +114,20 @@ export function mountBagPanel(
 
     function action(label: string, command: BagCommand): void {
       const group = document.createElement('div');
-      const control = button(label, () => dispatch(command));
+      const control = createButton(label, () => dispatch(command));
       control.dataset.bagFocus = label;
       const reason = bagActionError(player, command, catalog);
-      control.disabled = reason !== undefined;
       group.append(control);
       if (reason) {
-        const message = row(text(command.type === 'AssignHotbar' && reason === 'WRONG_ITEM_KIND'
-          ? 'ui.bag.hotbar_kind' : sessionErrorKeys[reason]));
-        message.id = `bag-reason-${actions.childElementCount}`;
-        control.setAttribute('aria-describedby', message.id);
-        group.append(message);
+        const message = text(command.type === 'AssignHotbar' && reason === 'WRONG_ITEM_KIND'
+          ? 'ui.bag.hotbar_kind' : sessionErrorKeys[reason]);
+        group.append(disableWithReason(control, message, `bag-reason-${actions.childElementCount}`));
       }
       actions.append(group);
     }
 
     if (moveFrom !== undefined) {
-      actions.append(row(text('ui.bag.choose_destination')), button(text('ui.bag.cancel_move'), () => {
+      actions.append(row(text('ui.bag.choose_destination')), createButton(text('ui.bag.cancel_move'), () => {
         moveFrom = undefined;
         render();
       }));
@@ -156,7 +135,7 @@ export function mountBagPanel(
       const index = selection.index;
       const slot = player.bag[index];
       if (slot) {
-        const move = button(text('ui.bag.move'), () => {
+        const move = createButton(text('ui.bag.move'), () => {
           moveFrom = index;
           render();
           content.querySelector<HTMLButtonElement>('.bag-grid button:not(:disabled)')?.focus();
@@ -179,40 +158,20 @@ export function mountBagPanel(
     if (focusKey) {
       const replacement = [...content.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
         .find((candidate) => candidate.dataset.bagFocus === focusKey);
-      (replacement ?? close).focus({ preventScroll: true });
+      (replacement ?? dialog.close).focus({ preventScroll: true });
     }
   }
 
-  dialog.addEventListener('keydown', (event) => {
-    if (!['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-    event.preventDefault();
-    const buttons = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
-    const index = buttons.findIndex((control) => control === document.activeElement);
-    const previous = event.key === 'ArrowUp' || event.key === 'ArrowLeft' || (event.key === 'Tab' && event.shiftKey);
-    const next = index < 0 ? (previous ? buttons.length - 1 : 0)
-      : (index + buttons.length + (previous ? -1 : 1)) % buttons.length;
-    buttons[next]?.focus();
-  });
-  dismissOnBackdrop(dialog, () => dialog.close());
-  dialog.addEventListener('close', () => {
-    if (restoreFocus?.isConnected) restoreFocus.focus();
-    else host.focus();
-    restoreFocus = undefined;
-  });
-
   return {
-    isOpen: () => dialog.open,
+    isOpen: dialog.isOpen,
     open(): void {
-      if (dialog.open) return;
-      restoreFocus = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+      if (dialog.isOpen()) return;
       selection = undefined;
       moveFrom = undefined;
       status.textContent = '';
       render();
-      dialog.showModal();
-      dialog.scrollTop = 0;
-      close.focus();
+      dialog.open();
     },
-    destroy: () => dialog.remove(),
+    destroy: dialog.destroy,
   };
 }
