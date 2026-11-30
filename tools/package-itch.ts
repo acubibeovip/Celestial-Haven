@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildIdentity } from './build-identity.ts';
 import type { ZipEntry } from './itch-zip.ts';
-import { checkItchPackage, initialLimit, isExcluded, zipLimit } from './check-itch-package.ts';
+import { checkItchPackage, cssLimit, initialLimit, isExcluded, zipLimit } from './check-itch-package.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -30,7 +30,7 @@ async function packageItch(): Promise<void> {
   execFileSync(process.execPath, [npm, 'run', 'build'], { cwd: root, stdio: 'inherit' });
 
   const entries = await readBuild(join(root, 'dist'));
-  const { archive, initial, uncompressed } = checkItchPackage(entries);
+  const { archive, initial, css, uncompressed } = checkItchPackage(entries);
 
   const directory = join(root, 'release');
   const filename = `celestial-haven-${identity}.zip`;
@@ -47,6 +47,7 @@ async function packageItch(): Promise<void> {
   }
   console.log(`Total: ${entries.length} files, ${uncompressed} uncompressed bytes`);
   console.log(`Initial payload: ${initial} / ${initialLimit} bytes`);
+  console.log(`CSS bundle: ${css} / ${cssLimit} bytes`);
   console.log(`ZIP: ${archive.length} / ${zipLimit} bytes (release/${filename})`);
   console.log(`SHA-256: ${createHash('sha256').update(archive).digest('hex')}`);
 }

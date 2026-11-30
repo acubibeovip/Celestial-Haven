@@ -20,7 +20,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -83,31 +82,12 @@ jobs:
           name: bag-panel-screenshots
           path: test-results/**/bag-panel-*.png
           if-no-files-found: error
-      - name: Capture UI baseline and check CSS size
-        if: github.event_name == 'pull_request' && github.head_ref == 'task/UI-01-design-system'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          review="$RUNNER_TEMP/ui-review"
-          baseline="$RUNNER_TEMP/ui-baseline"
-          mkdir -p "$review/before" "$review/after"
-          cp -R test-results/ui-review-*/ "$review/after/"
-          git worktree add --detach "$baseline" "$BASE_SHA"
-          trap 'git worktree remove --force "$baseline"' EXIT
-          ln -s "$PWD/node_modules" "$baseline/node_modules"
-          cp tests/e2e/ui-review.spec.ts "$baseline/tests/e2e/"
-          (cd "$baseline" && npm run test:e2e -- tests/e2e/ui-review.spec.ts)
-          cp -R "$baseline"/test-results/ui-review-*/ "$review/before/"
-          before=$(stat -c '%s' "$baseline"/dist/bundle/*.css)
-          after=$(stat -c '%s' dist/bundle/*.css)
-          printf 'CSS bundle: %s -> %s bytes\n' "$before" "$after" | tee "$review/css-size.txt"
-          test "$((after * 100))" -le "$((before * 110))"
-      - name: Upload UI review before and after
-        if: github.event_name == 'pull_request' && github.head_ref == 'task/UI-01-design-system'
+      - name: Upload desktop and mobile UI review screenshots
+        if: ${{ github.event_name == 'pull_request' && steps.e2e.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ui-01-before-after
-          path: ${{ runner.temp }}/ui-review/
+          name: ui-review-screenshots
+          path: test-results/ui-review-*/ui-*.png
           if-no-files-found: error
       - name: Upload Playwright report
         if: ${{ failure() && steps.e2e.outcome == 'failure' }}

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { expect, test } from 'vitest';
-import { checkItchPackage, initialLimit, zipLimit } from '../../tools/check-itch-package';
+import { checkItchPackage, cssLimit, initialLimit, zipLimit } from '../../tools/check-itch-package';
 import { createZip } from '../../tools/itch-zip';
 
 const index = { name: 'index.html', data: Buffer.from('<title>Celestial Haven</title>') };
@@ -38,6 +38,14 @@ test.each(['assets/.gitkeep', 'bundle/game.js.map', 'dev/prototype.js', 'assets/
 test('rejects an initial payload one byte over the limit', () => {
   const script = { name: 'bundle/game.js', data: Buffer.alloc(initialLimit - index.data.length + 1) };
   expect(() => checkItchPackage([index, script])).toThrow('Initial payload exceeds 10000000 bytes');
+});
+
+test('enforces the CSS budget across stylesheets and accepts exactly 40 KB', () => {
+  const first = { name: 'bundle/game.css', data: Buffer.alloc(25_000, ' ') };
+  const second = { name: 'bundle/menu.css', data: Buffer.alloc(cssLimit - first.data.length, ' ') };
+  expect(checkItchPackage([index, first, second]).css).toBe(40_000);
+  second.data = Buffer.concat([second.data, Buffer.from(' ')]);
+  expect(() => checkItchPackage([index, first, second])).toThrow('CSS bundle exceeds 40000 bytes: 40001 bytes');
 });
 
 test('rejects a compressed ZIP over the limit', () => {
