@@ -1,6 +1,6 @@
 # ADR-029 Shared UI foundations
 
-Status: Proposed
+Status: Accepted (2026-11-30, reviewed in PR #29)
 
 - D81. `src/ui/tokens.css` defines the theme's raw values for color, spacing, radius, type, layers, motion, and controls. The minimum control target is 44 px. Reduced motion zeroes the transition duration. Element colors remain validated game data.
 - D82. Shared framework-free Dialog, Button, Tabs, ListRow, Toast, and HudChip components serve the world panels and HUD. Dialog uses native modal behavior, D75 backdrop dismissal, focus trapping and return, and Esc. Buttons display and associate disabled reasons. Tabs use roving focus. Toast shows the newest feedback immediately and queues announcements through one live region.
