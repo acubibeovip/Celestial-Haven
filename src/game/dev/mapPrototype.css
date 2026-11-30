@@ -1,28 +1,28 @@
 .map-prototype {
-  width: min(100%, 704px);
+  width: min(100%, var(--prototype-width));
   margin-inline: auto;
-  padding: clamp(12px, 3vw, 24px);
-  border: 1px solid #53465d;
-  border-radius: 14px;
-  background: #211b31;
+  padding: var(--prototype-pad);
+  border: var(--s1) solid var(--line);
+  border-radius: var(--r14);
+  background: var(--surface);
 }
 
-.map-prototype h1 { font-size: clamp(1.8rem, 5vw, 2.8rem); }
-.prototype-controls { margin-top: 10px; color: #e5dbc8; }
+.map-prototype h1 { font-size: var(--type-prototype); }
+.prototype-controls { margin-top: var(--s10); color: var(--prototype-text); }
 
 .prototype-status {
   display: block;
-  margin-block: 7px 14px;
-  color: #bef9e3;
-  font: 0.85rem/1.5 ui-monospace, monospace;
+  margin-block: var(--s7) var(--s14);
+  color: var(--success);
+  font: var(--font-mono);
 }
 
 .prototype-stage {
   position: relative;
-  width: min(100%, 640px);
+  width: min(100%, var(--compact-screen-width));
   margin-inline: auto;
   aspect-ratio: 16 / 9;
-  background: #121824;
+  background: var(--prototype-bg);
   overflow: hidden;
   touch-action: none;
 }

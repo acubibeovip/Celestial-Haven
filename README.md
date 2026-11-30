@@ -2,6 +2,8 @@
 
 Celestial Haven is a single-player HTML5 game for itch.io. The current build renders the Boot scene.
 
+Read the [engineering principles](docs/engineering-principles.md) before contributing.
+
 ## Prerequisites
 
 - Node.js 26.13.1 LTS, pinned in `.nvmrc` (`nvm install && nvm use`).
