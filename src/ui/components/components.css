@@ -16,7 +16,7 @@ button:focus-visible,
   border: var(--s1) solid var(--button-line);
   border-radius: var(--r8);
   font-weight: var(--weight-control);
-  transition: background-color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease);
+  transition: var(--motion-control);
 }
 
 .button:hover { background: var(--hover); }

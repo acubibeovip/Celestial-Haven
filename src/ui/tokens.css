@@ -80,6 +80,7 @@
   --z-decoration: -1;
   --motion-fast: 130ms;
   --motion-ease: ease;
+  --motion-control: background-color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease);
   --toast-hold: 6s;
   --toast-announce: 350ms;
   --control-min: 44px;
@@ -140,4 +141,5 @@
 
 [data-reduced-motion='true'] {
   --motion-fast: 0ms;
+  --motion-control: none;
 }

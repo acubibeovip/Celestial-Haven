@@ -145,7 +145,7 @@ h1:focus { outline: none; }
   border: var(--s1) solid var(--line);
   border-radius: var(--r10);
   background: var(--card);
-  transition: background-color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease);
+  transition: var(--motion-control);
 }
 
 .hero-card:hover { background: var(--card-hover); }
